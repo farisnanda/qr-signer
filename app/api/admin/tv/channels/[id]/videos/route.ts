@@ -57,11 +57,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         judul,
         objectKey,
         contentType,
-        ukuran: size,
+        ukuran: BigInt(size),
         urutan: (last._max.urutan ?? -1) + 1,
       },
     })
-    return Response.json({ ok: true, video })
+    // BigInt tidak bisa di-JSON-kan langsung.
+    return Response.json({ ok: true, video: { ...video, ukuran: Number(video.ukuran) } })
   } catch {
     // Jangan tinggalkan file yatim kalau pencatatan DB gagal.
     await removeFromMinio(TV_BUCKET, objectKey)

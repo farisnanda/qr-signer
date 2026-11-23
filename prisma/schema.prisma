@@ -207,7 +207,7 @@ model TvChannel {
 
 /// Satu video di playlist saluran. File ada di Minio (bucket "iptv"), diputar
 /// publik lewat proxy /api/tv/media/[id]. urutan = posisi di playlist (0 = awal).
-/// ukuran dalam byte (Int cukup: batas upload di bawah 2 GiB).
+/// ukuran dalam byte (BigInt: batas upload 2048 MiB = 2^31 byte, melewati batas Int).
 model TvVideo {
   id          String    @id @default(cuid())
   channelId   String
@@ -215,7 +215,7 @@ model TvVideo {
   judul       String
   objectKey   String    @unique
   contentType String
-  ukuran      Int
+  ukuran      BigInt
   urutan      Int
   aktif       Boolean   @default(true)
   createdAt   DateTime  @default(now())

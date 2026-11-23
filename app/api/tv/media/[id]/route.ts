@@ -17,7 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   })
   if (!video) return new Response("Tidak ditemukan", { status: 404 })
 
-  const total = video.ukuran
+  const total = Number(video.ukuran)
   const range = parseRange(request.headers.get("range"), total)
 
   if (range === "invalid") {

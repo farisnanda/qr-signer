@@ -9,10 +9,10 @@ export const TV_ALLOWED_TYPES: Record<string, string> = {
   "video/webm": "webm",
 }
 
-/** Batas ukuran upload per video. Env TV_MAX_UPLOAD_MB, default 1024, maksimum 2047 (kolom Int). */
+/** Batas ukuran upload per video. Env TV_MAX_UPLOAD_MB, default dan maksimum 2048 MB. */
 export function tvMaxUploadBytes(): number {
-  const mb = parseInt(process.env.TV_MAX_UPLOAD_MB || "1024", 10)
-  const safe = Number.isFinite(mb) && mb > 0 ? Math.min(mb, 2047) : 1024
+  const mb = parseInt(process.env.TV_MAX_UPLOAD_MB || "2048", 10)
+  const safe = Number.isFinite(mb) && mb > 0 ? Math.min(mb, 2048) : 2048
   return safe * 1024 * 1024
 }
 

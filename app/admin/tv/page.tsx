@@ -20,7 +20,7 @@ export default async function AdminTvPage() {
     slug: c.slug,
     nama: c.nama,
     aktif: c.aktif,
-    videos: c.videos.map((v) => ({ id: v.id, judul: v.judul, ukuran: v.ukuran, aktif: v.aktif })),
+    videos: c.videos.map((v) => ({ id: v.id, judul: v.judul, ukuran: Number(v.ukuran), aktif: v.aktif })),
   }))
 
   return (

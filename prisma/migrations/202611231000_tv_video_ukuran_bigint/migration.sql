@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "TvVideo" ALTER COLUMN "ukuran" SET DATA TYPE BIGINT;
+
