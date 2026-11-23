@@ -59,9 +59,24 @@ export function TvPlayer({ slug, nama, initial }: { slug: string; nama: string; 
     return () => clearInterval(t)
   }, [items.length, restartCycle])
 
+  // Satu elemen <video> yang sama dipakai untuk SEMUA video dan putaran (tanpa
+  // `key`). Fullscreen menempel pada elemen; kalau elemennya diganti, layar
+  // otomatis keluar dari fullscreen. Jadi hanya `src` yang berganti.
+  const lastId = useRef<string | null>(null)
   useEffect(() => {
     if (videoRef.current) videoRef.current.muted = muted
-  }, [muted, index, round])
+  }, [muted])
+
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v || !current) return
+    // Video yang sama diputar lagi (playlist hanya satu video): src tak berubah,
+    // jadi ulang dari awal secara manual.
+    if (lastId.current === current.id) v.currentTime = 0
+    lastId.current = current.id
+    v.play().catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.id, round])
 
   function handleError() {
     errorsInRow.current += 1
@@ -90,7 +105,6 @@ export function TvPlayer({ slug, nama, initial }: { slug: string; nama: string; 
     <div className="w-full">
       <div className="relative overflow-hidden rounded-2xl bg-black ring-1 ring-white/10">
         <video
-          key={`${round}-${current.id}`}
           ref={videoRef}
           src={MEDIA(current.id)}
           className="aspect-video w-full bg-black object-contain"
@@ -104,6 +118,9 @@ export function TvPlayer({ slug, nama, initial }: { slug: string; nama: string; 
           }}
           onEnded={next}
           onError={handleError}
+          // Sinkronkan status senyap dengan kontrol bawaan (satu-satunya kontrol
+          // yang tampil saat fullscreen), supaya video berikutnya tidak dibisukan lagi.
+          onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
         />
         {muted && (
           <button
