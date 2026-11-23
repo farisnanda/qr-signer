@@ -1,0 +1,100 @@
+/* Sistem desain TV publik. Semua warna lewat token; tak ada warna mentah di komponen. */
+.tv-theme {
+  /* Permukaan: biru-tinta gelap, bukan hitam pekat */
+  --tv-bg: oklch(0.15 0.02 255);
+  --tv-surface: oklch(0.2 0.025 255);
+  --tv-surface-2: oklch(0.26 0.03 255);
+  /* Teks: tiga tingkat, semuanya lolos kontras 4.5:1 terhadap --tv-bg */
+  --tv-text: oklch(0.96 0.005 255);
+  --tv-text-2: oklch(0.76 0.015 255);
+  --tv-text-3: oklch(0.66 0.02 255);
+  --tv-border: oklch(1 0 0 / 0.1);
+  /* Satu aksen saja */
+  --tv-accent: oklch(0.8 0.13 190);
+  --tv-accent-soft: oklch(0.8 0.13 190 / 0.14);
+
+  --tv-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  background: var(--tv-bg);
+  color: var(--tv-text);
+}
+
+/* Cahaya latar yang sangat halus, tetap di tempat saat halaman digulir */
+.tv-theme::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 40rem at 12% -12%, oklch(0.8 0.13 190 / 0.1), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 0%, oklch(0.62 0.12 255 / 0.12), transparent 60%);
+}
+
+.tv-theme ::selection {
+  background: var(--tv-accent-soft);
+}
+
+/* Judul dan label */
+.tv-display {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+.tv-overline {
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tv-text-3);
+}
+
+/* Masuk sekali saat halaman dibuka, berurutan lewat --d */
+@keyframes tv-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.tv-rise {
+  animation: tv-rise 0.7s var(--tv-ease) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* Titik "TAYANG" */
+@keyframes tv-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.45; transform: scale(0.8); }
+}
+.tv-live-dot {
+  animation: tv-pulse 2s ease-in-out infinite;
+}
+
+/* Kontrol dan antrean memudar saat tak disentuh */
+.tv-chrome {
+  transition: opacity 0.35s var(--tv-ease), transform 0.35s var(--tv-ease);
+}
+.tv-idle .tv-chrome {
+  opacity: 0;
+  pointer-events: none;
+}
+.tv-idle {
+  cursor: none;
+}
+/* Papan ketik selalu bisa menjangkau kontrol */
+.tv-stage:focus-within .tv-chrome {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-rise,
+  .tv-live-dot {
+    animation: none;
+  }
+  .tv-chrome {
+    transition: none;
+  }
+}

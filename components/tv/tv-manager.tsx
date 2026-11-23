@@ -30,25 +30,80 @@ async function call(method: string, url: string, body?: unknown): Promise<string
   }
 }
 
-/** PUT berkas mentah dengan progres; fetch tidak melaporkan progres upload. */
-function uploadVideo(channelId: string, file: File, judul: string, onProgress: (f: number) => void): Promise<void> {
-  return new Promise((resolve, reject) => {
+const API = "/qr-signer/api/admin/tv"
+const MAX_RETRY = 6
+
+type Reply = { status: number; data: { error?: string; received?: number; uploadId?: string; chunkSize?: number } }
+
+/** Satu request XHR (fetch tak melaporkan progres upload). status 0 = gangguan jaringan. */
+function send(method: string, url: string, body: Blob | string | null, headers: Record<string, string>, onSent?: (loaded: number) => void): Promise<Reply> {
+  return new Promise((resolve) => {
     const xhr = new XMLHttpRequest()
-    xhr.open("PUT", `/qr-signer/api/admin/tv/channels/${channelId}/videos`)
-    xhr.setRequestHeader("Content-Type", file.type)
-    xhr.setRequestHeader("x-judul", encodeURIComponent(judul))
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total)
+    xhr.open(method, url)
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v)
+    if (onSent) xhr.upload.onprogress = (e) => onSent(e.loaded)
     xhr.onload = () => {
-      if (xhr.status === 200) return resolve()
-      let msg = `Gagal (${xhr.status})`
+      let data: Reply["data"] = {}
       try {
-        msg = JSON.parse(xhr.responseText).error || msg
+        data = JSON.parse(xhr.responseText)
       } catch {}
-      reject(new Error(msg))
+      resolve({ status: xhr.status, data })
     }
-    xhr.onerror = () => reject(new Error("Koneksi terputus saat mengunggah."))
-    xhr.send(file)
+    xhr.onerror = xhr.ontimeout = () => resolve({ status: 0, data: {} })
+    xhr.send(body)
   })
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/**
+ * Unggah per potongan: tiap request kecil sehingga tak kena batas ukuran/waktu
+ * di server atau proxy, dan potongan yang gagal diulang tanpa mengulang dari awal.
+ */
+async function uploadVideo(channelId: string, file: File, judul: string, onProgress: (f: number) => void): Promise<void> {
+  const json = { "Content-Type": "application/json" }
+  const init = await send("POST", `${API}/channels/${channelId}/uploads`, JSON.stringify({ judul, contentType: file.type, size: file.size }), json)
+  if (init.status !== 200 || !init.data.uploadId || !init.data.chunkSize) {
+    throw new Error(init.data.error || (init.status === 0 ? "Koneksi terputus saat mengunggah." : `Gagal (${init.status})`))
+  }
+  const url = `${API}/uploads/${init.data.uploadId}`
+  const { chunkSize } = init.data
+
+  try {
+    let offset = 0
+    let failures = 0
+    while (offset < file.size) {
+      const end = Math.min(offset + chunkSize, file.size)
+      const res = await send("PUT", `${url}?offset=${offset}`, file.slice(offset, end), { "Content-Type": "application/octet-stream" }, (loaded) =>
+        onProgress((offset + loaded) / file.size),
+      )
+      if (res.status === 200) {
+        offset = end
+        failures = 0
+        onProgress(offset / file.size)
+        continue
+      }
+      // Server sudah lebih maju/mundur dari klien (mis. balasan hilang): sinkronkan lalu lanjut.
+      if (res.status === 409 && typeof res.data.received === "number") {
+        offset = res.data.received
+        continue
+      }
+      const retryable = res.status === 0 || res.status >= 500
+      if (!retryable || ++failures > MAX_RETRY) {
+        throw new Error(res.data.error || (res.status === 0 ? "Koneksi terputus saat mengunggah." : `Gagal (${res.status})`))
+      }
+      await wait(Math.min(1000 * 2 ** (failures - 1), 15000))
+      // Potongan mungkin sempat tersimpan sebelum koneksi putus; tanya posisi sebenarnya.
+      const st = await send("GET", url, null, {})
+      if (st.status === 200 && typeof st.data.received === "number") offset = st.data.received
+    }
+
+    const done = await send("POST", url, null, {})
+    if (done.status !== 200) throw new Error(done.data.error || `Gagal menyelesaikan unggahan (${done.status})`)
+  } catch (e) {
+    await send("DELETE", url, null, {}) // buang potongan yang sudah masuk
+    throw e
+  }
 }
 
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
@@ -262,7 +317,7 @@ function ChannelCard({ channel, maxMb }: { channel: Channel; maxMb: number }) {
             </div>
             <p className="mt-1 text-xs text-slate-600">
               {Math.round(progress * 100)}%
-              {progress >= 1 ? " — menyimpan ke penyimpanan, mohon tunggu…" : ""}
+              {progress >= 1 ? " — menyelesaikan…" : ""}
             </p>
           </div>
         )}

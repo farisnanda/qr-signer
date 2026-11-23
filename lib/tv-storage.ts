@@ -1,8 +1,8 @@
-import { createReadStream, createWriteStream } from "fs"
-import { mkdir, rename, rm, stat, statfs } from "fs/promises"
+import { randomUUID } from "crypto"
+import { createReadStream } from "fs"
+import { appendFile, mkdir, readFile, readdir, rename, rm, stat, statfs, truncate, writeFile } from "fs/promises"
 import path from "path"
 import { Readable } from "stream"
-import { pipeline } from "stream/promises"
 
 /**
  * Penyimpanan video IPTV di disk server (bukan Minio). Di Docker, folder ini
@@ -45,23 +45,83 @@ export async function assertFreeSpace(size: number): Promise<void> {
   }
 }
 
-/**
- * Simpan stream ke disk. Ditulis ke file `.part` dulu lalu di-rename, jadi
- * unggahan yang terputus tak pernah meninggalkan file setengah jadi yang tampak valid.
- */
-export async function saveTvFile(key: string, stream: Readable, expectedSize: number): Promise<void> {
-  const full = resolveKey(key)
-  const tmp = `${full}.part`
-  await mkdir(path.dirname(full), { recursive: true })
+/* ---------- Unggah per potongan (resumable) ---------- */
+
+export type TvUploadMeta = { channelId: string; judul: string; contentType: string; ext: string; size: number }
+
+const INCOMING = ".incoming"
+const INCOMING_MAX_AGE_MS = 24 * 60 * 60 * 1000
+const UPLOAD_ID = /^[0-9a-f-]{36}$/
+
+function incomingPaths(uploadId: string) {
+  if (!UPLOAD_ID.test(uploadId)) throw new Error("ID unggahan tidak valid")
+  return { part: resolveKey(`${INCOMING}/${uploadId}.part`), meta: resolveKey(`${INCOMING}/${uploadId}.json`) }
+}
+
+/** Hapus unggahan terbengkalai (>24 jam) agar disk tak terisi sisa upload yang ditinggalkan. */
+async function cleanStaleIncoming(): Promise<void> {
+  const dir = resolveKey(INCOMING)
+  let names: string[]
   try {
-    await pipeline(stream, createWriteStream(tmp))
-    const { size } = await stat(tmp)
-    if (size !== expectedSize) throw new Error("Unggahan tidak lengkap")
-    await rename(tmp, full)
+    names = await readdir(dir)
+  } catch {
+    return
+  }
+  const now = Date.now()
+  for (const name of names) {
+    try {
+      const p = path.join(dir, name)
+      if (now - (await stat(p)).mtimeMs > INCOMING_MAX_AGE_MS) await rm(p, { force: true })
+    } catch {
+      // abaikan; dicoba lagi di unggahan berikutnya
+    }
+  }
+}
+
+export async function startTvUpload(meta: TvUploadMeta): Promise<string> {
+  await cleanStaleIncoming()
+  const uploadId = randomUUID()
+  const { part, meta: metaPath } = incomingPaths(uploadId)
+  await mkdir(path.dirname(part), { recursive: true })
+  await writeFile(part, "")
+  await writeFile(metaPath, JSON.stringify(meta))
+  return uploadId
+}
+
+/** Metadata + byte yang sudah diterima; null bila unggahan tidak ada. */
+export async function tvUploadState(uploadId: string): Promise<{ meta: TvUploadMeta; received: number } | null> {
+  try {
+    const { part, meta } = incomingPaths(uploadId)
+    return { meta: JSON.parse(await readFile(meta, "utf8")) as TvUploadMeta, received: (await stat(part)).size }
+  } catch {
+    return null
+  }
+}
+
+/** Tambahkan satu potongan di `offset`; bila gagal di tengah, file dipotong kembali ke `offset`. */
+export async function appendTvChunk(uploadId: string, offset: number, chunk: Buffer): Promise<void> {
+  const { part } = incomingPaths(uploadId)
+  try {
+    await appendFile(part, chunk)
   } catch (err) {
-    await rm(tmp, { force: true })
+    await truncate(part, offset).catch(() => {})
     throw err
   }
+}
+
+/** Pindahkan unggahan lengkap ke tempat akhir (kunci "<channelId>/<uuid>.<ext>"). */
+export async function finishTvUpload(uploadId: string, key: string): Promise<void> {
+  const { part, meta } = incomingPaths(uploadId)
+  const full = resolveKey(key)
+  await mkdir(path.dirname(full), { recursive: true })
+  await rename(part, full)
+  await rm(meta, { force: true })
+}
+
+export async function abortTvUpload(uploadId: string): Promise<void> {
+  const { part, meta } = incomingPaths(uploadId)
+  await rm(part, { force: true })
+  await rm(meta, { force: true })
 }
 
 /** Ukuran file di disk; null bila file tidak ada. */

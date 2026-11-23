@@ -13,6 +13,9 @@ export function tvMaxUploadBytes(): number {
   return safe * 1024 * 1024
 }
 
+/** Ukuran potongan unggahan. Kecil agar tiap request selesai dalam hitungan detik. */
+export const TV_CHUNK_BYTES = 8 * 1024 * 1024
+
 export function slugify(nama: string): string {
   return nama
     .toLowerCase()
