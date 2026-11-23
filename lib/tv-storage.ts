@@ -82,8 +82,8 @@ export function openTvRange(key: string, start: number, end: number): Readable {
 export async function removeTvFile(key: string): Promise<void> {
   try {
     await rm(resolveKey(key), { force: true })
-  } catch (err: any) {
-    console.error(`[TV] Hapus file gagal ${key}: ${err?.message}`)
+  } catch (err) {
+    console.error(`[TV] Hapus file gagal ${key}:`, err instanceof Error ? err.message : err)
   }
 }
 
@@ -91,7 +91,7 @@ export async function removeTvFile(key: string): Promise<void> {
 export async function removeTvChannelDir(channelId: string): Promise<void> {
   try {
     await rm(resolveKey(channelId), { recursive: true, force: true })
-  } catch (err: any) {
-    console.error(`[TV] Hapus folder saluran gagal ${channelId}: ${err?.message}`)
+  } catch (err) {
+    console.error(`[TV] Hapus folder saluran gagal ${channelId}:`, err instanceof Error ? err.message : err)
   }
 }

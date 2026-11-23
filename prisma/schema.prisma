@@ -205,8 +205,9 @@ model TvChannel {
   videos    TvVideo[]
 }
 
-/// Satu video di playlist saluran. File ada di Minio (bucket "iptv"), diputar
-/// publik lewat proxy /api/tv/media/[id]. urutan = posisi di playlist (0 = awal).
+/// Satu video di playlist saluran. File ada di disk server (TV_STORAGE_DIR, volume
+/// Docker signer-tv) dengan kunci objectKey = "<channelId>/<uuid>.<ext>", diputar
+/// publik lewat /api/tv/media/[id]. urutan = posisi di playlist (0 = awal).
 /// ukuran dalam byte (BigInt: batas upload 2048 MiB = 2^31 byte, melewati batas Int).
 model TvVideo {
   id          String    @id @default(cuid())

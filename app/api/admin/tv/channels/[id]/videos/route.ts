@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto"
 import { Readable } from "stream"
+import type { ReadableStream as WebReadableStream } from "stream/web"
 import { prisma } from "@/lib/prisma"
 import { requireAdminRole } from "@/lib/security"
 import { TV_ALLOWED_TYPES, tvMaxUploadBytes } from "@/lib/tv"
@@ -44,16 +45,16 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
   try {
     await assertFreeSpace(size)
-  } catch (err: any) {
-    const full = err instanceof StorageFullError
-    return Response.json({ error: full ? err.message : "Gagal memeriksa penyimpanan" }, { status: full ? 507 : 500 })
+  } catch (err) {
+    if (err instanceof StorageFullError) return Response.json({ error: err.message }, { status: 507 })
+    return Response.json({ error: "Gagal memeriksa penyimpanan" }, { status: 500 })
   }
 
   const objectKey = `${id}/${randomUUID()}.${ext}`
   try {
-    await saveTvFile(objectKey, Readable.fromWeb(request.body as any), size)
-  } catch (err: any) {
-    console.error(`[TV] Simpan video gagal: ${err?.message}`)
+    await saveTvFile(objectKey, Readable.fromWeb(request.body as unknown as WebReadableStream), size)
+  } catch (err) {
+    console.error("[TV] Simpan video gagal:", err instanceof Error ? err.message : err)
     return Response.json({ error: "Gagal menyimpan video. Coba unggah ulang." }, { status: 500 })
   }
 
