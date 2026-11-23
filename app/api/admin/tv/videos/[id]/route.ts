@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { requireAdminRole } from "@/lib/security"
-import { TV_BUCKET } from "@/lib/tv"
-import { removeFromMinio } from "@/lib/minio"
+import { removeTvFile } from "@/lib/tv-storage"
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -51,7 +50,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   return Response.json({ ok: true })
 }
 
-/** Hapus video dari playlist beserta file-nya di Minio. */
+/** Hapus video dari playlist beserta file-nya di disk. */
 export async function DELETE(_request: Request, { params }: Ctx) {
   const session = await requireAdminRole(["SUPERADMIN", "ADMIN"])
   if (!session) return Response.json({ error: "Unauthorized" }, { status: 401 })
@@ -61,6 +60,6 @@ export async function DELETE(_request: Request, { params }: Ctx) {
   if (!video) return Response.json({ error: "Video tidak ditemukan" }, { status: 404 })
 
   await prisma.tvVideo.delete({ where: { id } })
-  await removeFromMinio(TV_BUCKET, video.objectKey)
+  await removeTvFile(video.objectKey)
   return Response.json({ ok: true })
 }

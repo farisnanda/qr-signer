@@ -39,6 +39,9 @@ services:
       - ONLYOFFICE_PUBLIC_URL=https://bkd.jatimprov.go.id/onlyoffice
     volumes:
       - signer-uploads:/app/private/uploads
+      # Video IPTV (/tv) disimpan di disk server, bukan Minio. Volume ini menjaga
+      # file tetap ada saat container dibuat ulang (docker compose up --build).
+      - signer-tv:/app/private/tv
     depends_on:
       - signer-db
       - gotenberg-signer
@@ -250,6 +253,7 @@ networks:
 volumes:
   signer-db-data:
   signer-uploads:
+  signer-tv:
   onlyoffice-data:
   onlyoffice-log:
   onlyoffice-cache:

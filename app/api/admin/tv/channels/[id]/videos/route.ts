@@ -2,12 +2,12 @@ import { randomUUID } from "crypto"
 import { Readable } from "stream"
 import { prisma } from "@/lib/prisma"
 import { requireAdminRole } from "@/lib/security"
-import { TV_ALLOWED_TYPES, TV_BUCKET, tvMaxUploadBytes } from "@/lib/tv"
-import { removeFromMinio, uploadStreamToMinio } from "@/lib/minio"
+import { TV_ALLOWED_TYPES, tvMaxUploadBytes } from "@/lib/tv"
+import { StorageFullError, assertFreeSpace, removeTvFile, saveTvFile } from "@/lib/tv-storage"
 
 /**
  * Upload satu video ke playlist saluran (admin). Body = berkas video mentah
- * (bukan multipart) supaya bisa dialirkan ke Minio tanpa ditampung di memori.
+ * (bukan multipart) supaya bisa dialirkan ke disk server tanpa ditampung di memori.
  * Judul dikirim di header x-judul (percent-encoded).
  */
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -42,11 +42,19 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   }
   judul = judul.trim().slice(0, 120) || "Video"
 
+  try {
+    await assertFreeSpace(size)
+  } catch (err: any) {
+    const full = err instanceof StorageFullError
+    return Response.json({ error: full ? err.message : "Gagal memeriksa penyimpanan" }, { status: full ? 507 : 500 })
+  }
+
   const objectKey = `${id}/${randomUUID()}.${ext}`
   try {
-    await uploadStreamToMinio(TV_BUCKET, objectKey, Readable.fromWeb(request.body as any), size, contentType)
+    await saveTvFile(objectKey, Readable.fromWeb(request.body as any), size)
   } catch (err: any) {
-    return Response.json({ error: err?.message || "Upload gagal" }, { status: 502 })
+    console.error(`[TV] Simpan video gagal: ${err?.message}`)
+    return Response.json({ error: "Gagal menyimpan video. Coba unggah ulang." }, { status: 500 })
   }
 
   try {
@@ -65,7 +73,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     return Response.json({ ok: true, video: { ...video, ukuran: Number(video.ukuran) } })
   } catch {
     // Jangan tinggalkan file yatim kalau pencatatan DB gagal.
-    await removeFromMinio(TV_BUCKET, objectKey)
+    await removeTvFile(objectKey)
     return Response.json({ error: "Gagal menyimpan data video" }, { status: 500 })
   }
 }

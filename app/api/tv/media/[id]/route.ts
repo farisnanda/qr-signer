@@ -1,7 +1,7 @@
 import { Readable } from "stream"
 import { prisma } from "@/lib/prisma"
-import { TV_BUCKET, parseRange } from "@/lib/tv"
-import { getMinioRangeStream } from "@/lib/minio"
+import { parseRange } from "@/lib/tv"
+import { openTvRange, tvFileSize } from "@/lib/tv-storage"
 
 /**
  * Stream video publik dengan dukungan HTTP Range (wajib agar <video> bisa
@@ -13,11 +13,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const video = await prisma.tvVideo.findFirst({
     where: { id, aktif: true, channel: { aktif: true } },
-    select: { objectKey: true, contentType: true, ukuran: true },
+    select: { objectKey: true, contentType: true },
   })
   if (!video) return new Response("Tidak ditemukan", { status: 404 })
 
-  const total = Number(video.ukuran)
+  // Ukuran diambil dari file di disk agar Content-Range selalu cocok dengan isinya.
+  const total = await tvFileSize(video.objectKey)
+  if (total === null) return new Response("File video tidak ada", { status: 404 })
+
   const range = parseRange(request.headers.get("range"), total)
 
   if (range === "invalid") {
@@ -28,14 +31,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const end = range ? range.end : total - 1
   const length = end - start + 1
 
-  let body: ReadableStream
-  try {
-    const nodeStream = await getMinioRangeStream(TV_BUCKET, video.objectKey, start, length)
-    // toWeb meneruskan pembatalan klien (tab ditutup / seek) ke stream Minio.
-    body = Readable.toWeb(nodeStream) as ReadableStream
-  } catch {
-    return new Response("Video tidak dapat dibaca", { status: 502 })
-  }
+  // toWeb meneruskan pembatalan klien (tab ditutup / seek) ke stream file.
+  const body = Readable.toWeb(openTvRange(video.objectKey, start, end)) as ReadableStream
 
   const headers: Record<string, string> = {
     "Content-Type": video.contentType,

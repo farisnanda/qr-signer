@@ -68,52 +68,6 @@ export async function uploadToMinio(
   }
 }
 
-/**
- * Upload dari stream (tanpa menampung seluruh file di memori) — untuk file
- * besar seperti video. `size` wajib diketahui (Content-Length) agar Minio
- * bisa memvalidasi dan memilih multipart sendiri.
- */
-export async function uploadStreamToMinio(
-  bucket: string,
-  objectName: string,
-  stream: NodeJS.ReadableStream,
-  size: number,
-  contentType: string
-): Promise<string> {
-  try {
-    const client = getMinioClient()
-    if (!(await client.bucketExists(bucket))) {
-      await client.makeBucket(bucket, "")
-      console.log(`[Minio] Bucket "${bucket}" dibuat`)
-    }
-    await client.putObject(bucket, objectName, stream as any, size, { "Content-Type": contentType })
-    console.log(`[Minio] Upload stream sukses: ${bucket}/${objectName} (${size} B)`)
-    return objectName
-  } catch (err: any) {
-    console.error(`[Minio] Upload stream gagal: ${err?.message}`)
-    throw new Error(`Gagal upload ke Minio: ${err?.message}`)
-  }
-}
-
-/** Stream sebagian object (byte offset..offset+length-1) — untuk HTTP Range. */
-export async function getMinioRangeStream(
-  bucket: string,
-  objectName: string,
-  offset: number,
-  length: number
-) {
-  return getMinioClient().getPartialObject(bucket, objectName, offset, length)
-}
-
-/** Hapus object; kegagalan hanya dicatat (best-effort), tidak dilempar. */
-export async function removeFromMinio(bucket: string, objectName: string): Promise<void> {
-  try {
-    await getMinioClient().removeObject(bucket, objectName)
-  } catch (err: any) {
-    console.error(`[Minio] Hapus gagal ${bucket}/${objectName}: ${err?.message}`)
-  }
-}
-
 /** Content-Type Word .docx — dipakai upload template SumpahTemplate (OnlyOffice). */
 export const DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 

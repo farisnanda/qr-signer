@@ -1,8 +1,5 @@
 import { prisma } from "@/lib/prisma"
 
-// Nama bucket S3 minimal 3 karakter ("tv" ditolak Minio).
-export const TV_BUCKET = "iptv"
-
 /** Tipe video yang diterima (browser memutar langsung, tanpa transcoding). */
 export const TV_ALLOWED_TYPES: Record<string, string> = {
   "video/mp4": "mp4",

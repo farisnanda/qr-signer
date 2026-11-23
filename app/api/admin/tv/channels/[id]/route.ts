@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma"
 import { requireAdminRole } from "@/lib/security"
-import { TV_BUCKET } from "@/lib/tv"
-import { removeFromMinio } from "@/lib/minio"
+import { removeTvChannelDir, removeTvFile } from "@/lib/tv-storage"
 
 type Ctx = { params: Promise<{ id: string }> }
 
@@ -34,7 +33,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   return Response.json({ ok: true })
 }
 
-/** Hapus saluran beserta seluruh videonya (DB cascade + file di Minio). */
+/** Hapus saluran beserta seluruh videonya (DB cascade + file di disk). */
 export async function DELETE(_request: Request, { params }: Ctx) {
   const session = await requireAdminRole(["SUPERADMIN", "ADMIN"])
   if (!session) return Response.json({ error: "Unauthorized" }, { status: 401 })
@@ -48,7 +47,8 @@ export async function DELETE(_request: Request, { params }: Ctx) {
     return Response.json({ error: "Saluran tidak ditemukan" }, { status: 404 })
   }
 
-  // Baris DB sudah hilang; file yatim di Minio dibersihkan sebisanya.
-  await Promise.all(videos.map((v) => removeFromMinio(TV_BUCKET, v.objectKey)))
+  // Baris DB sudah hilang; file di disk dibersihkan sebisanya.
+  await Promise.all(videos.map((v) => removeTvFile(v.objectKey)))
+  await removeTvChannelDir(id)
   return Response.json({ ok: true })
 }
