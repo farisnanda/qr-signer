@@ -42,6 +42,7 @@ services:
       # Video IPTV (/tv) disimpan di disk server, bukan Minio. Volume ini menjaga
       # file tetap ada saat container dibuat ulang (docker compose up --build).
       - signer-tv:/app/private/tv
+      - signer-korpri:/app/private/korpri
     depends_on:
       - signer-db
       - gotenberg-signer
@@ -254,6 +255,7 @@ volumes:
   signer-db-data:
   signer-uploads:
   signer-tv:
+  signer-korpri:
   onlyoffice-data:
   onlyoffice-log:
   onlyoffice-cache:

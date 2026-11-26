@@ -223,3 +223,38 @@ model TvVideo {
 
   @@index([channelId, urutan])
 }
+
+/// Pengaturan landing HUT KORPRI (baris tunggal, id="singleton"). slug = prefix
+/// URL publik (/<slug>) yang diatur admin; aktif=false membuat halaman 404.
+/// album* = tautan arsip lengkap (mis. Google Drive) per kabupaten, opsional.
+model KorpriSetting {
+  id              String   @id @default("singleton")
+  slug            String   @default("hutkorpri55")
+  aktif           Boolean  @default(true)
+  albumMadiun     String?
+  albumPacitan    String?
+  albumTrenggalek String?
+  updatedBy       String?
+  updatedAt       DateTime @updatedAt
+}
+
+/// Foto galeri HUT KORPRI. File asli (fileKey) dan thumbnail WebP (thumbKey)
+/// ada di disk server (KORPRI_STORAGE_DIR, volume signer-korpri). wilayah:
+/// madiun | pacitan | trenggalek. kegiatan: lihat lib/korpri.ts; kegiatan
+/// "denah" bukan foto galeri, melainkan gambar denah lokasi wilayah itu.
+model KorpriFoto {
+  id          String   @id @default(cuid())
+  wilayah     String
+  kegiatan    String
+  judul       String
+  fileKey     String   @unique
+  thumbKey    String   @unique
+  contentType String
+  ukuran      Int
+  lebar       Int
+  tinggi      Int
+  aktif       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@index([wilayah, kegiatan])
+}

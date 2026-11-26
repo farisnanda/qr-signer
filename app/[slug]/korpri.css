@@ -1,0 +1,417 @@
+/* Landing HUT KORPRI ke-55: minimalis editorial. Tanpa kotak; tipografi, garis tipis, dan ruang kosong.
+   Satu aksen biru KORPRI. Semua warna lewat token. */
+.kp {
+  --kp-bg: oklch(0.968 0.014 255);
+  --kp-bg-2: oklch(0.935 0.03 255);
+  --kp-card: oklch(0.995 0.002 255);
+  --kp-ink: oklch(0.19 0.03 258);
+  --kp-ink-2: oklch(0.4 0.025 258);
+  --kp-ink-3: oklch(0.5 0.02 258); /* kontras >= 4.5 di atas --kp-bg */
+  --kp-line: oklch(0.19 0.03 258 / 0.12);
+  --kp-line-strong: oklch(0.19 0.03 258 / 0.28);
+
+  --kp-accent: oklch(0.45 0.17 258);
+  --kp-accent-hover: oklch(0.37 0.16 258);
+  --kp-accent-soft: oklch(0.45 0.17 258 / 0.07);
+  --kp-on-accent: oklch(0.985 0.005 255);
+
+  /* Hanya dipakai dialog foto/denah (latar gelap agar foto menonjol) */
+  --kp-night: oklch(0.22 0.07 258);
+  --kp-on-dark: oklch(0.96 0.005 255);
+  --kp-on-dark-2: oklch(0.8 0.02 258);
+  --kp-on-dark-3: oklch(0.72 0.03 258);
+
+  --kp-r-md: 4px;
+  --kp-gap: clamp(10px, 1.4vw, 18px);
+  --kp-pad-x: clamp(20px, 5vw, 64px);
+  --kp-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  background: var(--kp-bg);
+  color: var(--kp-ink);
+  font-family: var(--font-kp), system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  letter-spacing: -0.011em;
+  overflow-x: clip;
+}
+.kp ::selection {
+  background: var(--kp-accent);
+  color: var(--kp-on-accent);
+}
+.kp :where(a) {
+  color: inherit;
+}
+.kp :focus-visible {
+  outline: 2px solid var(--kp-accent);
+  outline-offset: 3px;
+}
+
+.kp-wrap {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1360px;
+  padding-inline: var(--kp-pad-x);
+}
+.kp-display {
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.96;
+  text-wrap: balance;
+}
+.kp-overline {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.kp-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bagian halaman: garis tipis di atas, label bernomor di kiri */
+.kp-sec {
+  border-top: 1px solid var(--kp-line);
+  padding-block: clamp(72px, 11vw, 168px);
+}
+
+/* Tautan teks dengan garis bawah yang tumbuh */
+.kp-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  text-decoration: none;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat;
+  padding-bottom: 0.2rem;
+  cursor: pointer;
+  transition: background-size 0.5s var(--kp-ease), color 0.3s var(--kp-ease);
+}
+.kp-link:hover {
+  background-size: 0% 1px;
+  background-position: 100% 100%;
+  color: var(--kp-accent);
+}
+
+/* Tombol */
+.kp-btn {
+  display: inline-flex;
+  min-height: 3.1rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  border-radius: 999px;
+  padding: 0 1.5rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.3s var(--kp-ease), border-color 0.3s var(--kp-ease), transform 0.3s var(--kp-ease);
+}
+.kp-btn:active {
+  transform: scale(0.98);
+}
+.kp-btn-primary {
+  background: var(--kp-accent);
+  color: var(--kp-on-accent);
+}
+.kp-btn-primary:hover {
+  background: var(--kp-accent-hover);
+}
+.kp-btn-ghost {
+  border: 1px solid var(--kp-line-strong);
+  color: var(--kp-ink);
+}
+.kp-btn-ghost:hover {
+  border-color: var(--kp-ink);
+}
+.kp-btn-light {
+  background: var(--kp-on-dark);
+  color: var(--kp-night);
+}
+.kp-btn-light:hover {
+  background: oklch(1 0 0);
+}
+
+/* "55" sebagai satu-satunya elemen dramatis: raksasa, nyaris tak terlihat */
+.kp-ghost {
+  font-weight: 800;
+  letter-spacing: -0.07em;
+  line-height: 0.74;
+  color: oklch(0.45 0.17 258 / 0.1);
+  user-select: none;
+  pointer-events: none;
+}
+
+
+
+/* Hero: wash biru lembut dari kanan atas (tempat tokoh berdiri) */
+.kp-hero {
+  background:
+    radial-gradient(56rem 34rem at 50% 82%, oklch(0.78 0.1 255 / 0.42), transparent 72%),
+    linear-gradient(180deg, oklch(0.94 0.03 255) 0%, var(--kp-bg) 100%);
+}
+/* Pita warna untuk memecah ritme halaman */
+.kp-tint {
+  background: var(--kp-bg-2);
+}
+/* Ruang gelap: token diganti, sehingga seluruh isinya otomatis menyesuaikan */
+.kp-dark {
+  --kp-bg: oklch(0.2 0.065 258);
+  --kp-card: oklch(0.25 0.065 258);
+  --kp-ink: oklch(0.96 0.005 255);
+  --kp-ink-2: oklch(0.82 0.02 258);
+  --kp-ink-3: oklch(0.73 0.03 258);
+  --kp-line: oklch(1 0 0 / 0.14);
+  --kp-line-strong: oklch(1 0 0 / 0.3);
+  --kp-accent: oklch(0.78 0.12 250);
+  --kp-accent-hover: oklch(0.87 0.1 250);
+  --kp-accent-soft: oklch(0.78 0.12 250 / 0.12);
+  --kp-on-accent: oklch(0.2 0.065 258);
+  background: var(--kp-bg);
+  color: var(--kp-ink);
+}
+/* Kubah cahaya di belakang tokoh */
+.kp-halo {
+  position: absolute;
+  inset: 0 -22%;
+  background: radial-gradient(ellipse 38% 92% at 50% 100%, oklch(0.5 0.17 258 / 0.42), transparent 100%);
+  pointer-events: none;
+}
+
+/* Tiga tokoh di hero: tinggi mengikuti lebar kolomnya; naik dari garis jadwal saat dibuka */
+.kp-trio {
+  container-type: inline-size;
+}
+.kp-trio-row {
+  --h: min(43cqi, 28svh);
+}
+@keyframes kp-rise {
+  from { transform: translateY(104%); }
+  to   { transform: translateY(0); }
+}
+.kp-rise {
+  animation: kp-rise 1.1s var(--kp-ease) both;
+  animation-delay: var(--d, 0ms);
+}
+.kp-tokoh {
+  transition: transform 0.7s var(--kp-ease);
+}
+@media (hover: hover) {
+  .kp-tokoh:hover {
+    transform: translateY(-1.5%);
+  }
+}
+
+/* Tab teks untuk memilih kabupaten */
+.kp-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem clamp(1.25rem, 4vw, 3rem);
+  border-bottom: 1px solid var(--kp-line);
+}
+.kp-seg-btn {
+  position: relative;
+  padding: 0 0 0.9rem;
+  color: var(--kp-ink-3);
+  text-align: left;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: color 0.3s var(--kp-ease);
+}
+.kp-seg-btn::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 2px;
+  background: var(--kp-ink);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.55s var(--kp-ease);
+}
+.kp-seg-btn:hover {
+  color: var(--kp-ink);
+}
+.kp-seg-btn[aria-selected="true"] {
+  color: var(--kp-ink);
+}
+.kp-seg-btn[aria-selected="true"]::after {
+  transform: scaleX(1);
+}
+
+/* Filter galeri */
+.kp-chip {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid var(--kp-line-strong);
+  border-radius: 999px;
+  padding: 0 1rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--kp-ink-2);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.3s var(--kp-ease), color 0.3s var(--kp-ease), border-color 0.3s var(--kp-ease);
+}
+.kp-chip:hover {
+  border-color: var(--kp-ink);
+  color: var(--kp-ink);
+}
+.kp-chip[aria-pressed="true"] {
+  background: var(--kp-ink);
+  border-color: var(--kp-ink);
+  color: var(--kp-bg);
+}
+.kp-chip small {
+  font-size: 0.72rem;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Foto galeri: saat disorot, foto bergeser naik perlahan, keterangan menyelip dari bawah,
+   tombol unduh masuk dari kanan. Hanya transform & opacity. Layar sentuh tak punya hover,
+   jadi di sana keterangan disembunyikan dan tombol unduh selalu terlihat. */
+.kp-tile img {
+  transition: transform 1.1s var(--kp-ease);
+}
+.kp-cap {
+  display: none;
+}
+@media (hover: hover) {
+  .kp-cap {
+    display: block;
+    transform: translateY(101%);
+    transition: transform 0.55s var(--kp-ease);
+  }
+  .kp-dl {
+    opacity: 0;
+    transform: translateX(1.25rem);
+    transition: opacity 0.35s var(--kp-ease), transform 0.55s var(--kp-ease), background 0.3s var(--kp-ease);
+  }
+  .kp-tile:hover img,
+  .kp-tile:focus-within img {
+    transform: scale(1.1) translateY(-3.5%);
+  }
+  .kp-tile:hover .kp-cap,
+  .kp-tile:focus-within .kp-cap {
+    transform: translateY(0);
+  }
+  .kp-tile:hover .kp-dl,
+  .kp-tile:focus-within .kp-dl {
+    opacity: 1;
+    transform: translateX(0);
+    transition-delay: 90ms;
+  }
+}
+
+/* Dialog (lightbox foto & denah) */
+.kp-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: oklch(0.14 0.04 258 / 0.97);
+  color: var(--kp-on-dark);
+}
+.kp-dialog::backdrop {
+  background: transparent;
+}
+.kp-dialog :focus-visible {
+  outline-color: var(--kp-on-dark);
+}
+.kp-iconbtn {
+  display: inline-flex;
+  height: 2.9rem;
+  width: 2.9rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: oklch(1 0 0 / 0.1);
+  color: var(--kp-on-dark);
+  cursor: pointer;
+  transition: background 0.3s var(--kp-ease);
+}
+.kp-iconbtn:hover {
+  background: oklch(1 0 0 / 0.2);
+}
+
+/* Gerak: masuk bertahap saat dibuka, muncul saat digulir. Hanya transform & opacity. */
+@keyframes kp-in {
+  from { opacity: 0; transform: translateY(22px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.kp-in {
+  animation: kp-in 1s var(--kp-ease) both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes kp-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.kp-dialog[open] {
+  animation: kp-fade 0.3s var(--kp-ease) both;
+}
+@keyframes kp-panel {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.kp-panel > * {
+  animation: kp-panel 0.6s var(--kp-ease) both;
+}
+.kp-panel > *:nth-child(2) { animation-delay: 70ms; }
+
+@supports (animation-timeline: view()) {
+  @keyframes kp-reveal {
+    from { opacity: 0; transform: translateY(28px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .kp-reveal {
+    animation: kp-reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 40%;
+  }
+  /* Garis kemajuan gulir di bawah navigasi */
+  @keyframes kp-progress {
+    from { transform: scaleX(0); }
+    to   { transform: scaleX(1); }
+  }
+  .kp-progress {
+    transform-origin: left;
+    animation: kp-progress linear both;
+    animation-timeline: scroll(root);
+  }
+  /* "55" naik pelan saat halaman digulir */
+  @keyframes kp-drift {
+    to { transform: translateY(-12%); }
+  }
+  .kp-drift {
+    animation: kp-drift linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 100svh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kp *,
+  .kp *::before,
+  .kp *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .kp-reveal,
+  .kp-progress,
+  .kp-drift {
+    animation: none !important;
+  }
+}

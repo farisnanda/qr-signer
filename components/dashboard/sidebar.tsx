@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useSession } from "next-auth/react"
-import { LayoutDashboard, PenSquare, Users, Shield, History, Upload, FileText, UserCheck, KeyRound, FileEdit, Wrench, FileType, ClipboardCheck, Tv, type LucideIcon } from "lucide-react"
+import { LayoutDashboard, PenSquare, Users, Shield, History, Upload, FileText, UserCheck, KeyRound, FileEdit, Wrench, FileType, ClipboardCheck, Tv, Flag, type LucideIcon } from "lucide-react"
 
 type Props = { serverSession?: any }
 
@@ -42,6 +42,7 @@ export function Sidebar({ serverSession }: Props) {
     { href: "/admin/settings/maintenance", label: "Maintenance", icon: Wrench, show: role === "SUPERADMIN" || role === "ADMIN" },
     { href: "/admin/settings/sumpah-template", label: "Template BA Sumpah", icon: FileType, show: role === "SUPERADMIN" || role === "ADMIN" },
     { href: "/admin/tv", label: "IPTV", icon: Tv, show: role === "SUPERADMIN" || role === "ADMIN" },
+    { href: "/admin/landing-korpri", label: "HUT KORPRI", icon: Flag, show: role === "SUPERADMIN" || role === "ADMIN" },
   ]
 
   function itemClass(active: boolean) {
