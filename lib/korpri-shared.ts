@@ -31,6 +31,10 @@ export function isKegiatan(v: unknown): v is string {
 export const KORPRI_MAX_PHOTO_BYTES = 30 * 1024 * 1024
 
 /** Maks foto per unduhan ZIP, dan maks total byte-nya (ZIP dirakit di server). */
+/** Kiriman foto dari publik: batas ukuran mentah, foto per unggahan di klien, dan antrean verifikasi. */
+export const KORPRI_PUBLIC_MAX_BYTES = 15 * 1024 * 1024
+export const KORPRI_PUBLIC_MAX_FILES = 5
+export const KORPRI_PUBLIC_QUEUE_MAX = 400
 export const KORPRI_ZIP_MAX_FILES = 40
 export const KORPRI_ZIP_MAX_BYTES = 300 * 1024 * 1024
 

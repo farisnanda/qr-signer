@@ -254,7 +254,13 @@ model KorpriFoto {
   lebar       Int
   tinggi      Int
   aktif       Boolean  @default(true)
+  /// PANITIA (unggahan admin) atau PUBLIK (kiriman peserta, tayang hanya setelah disetujui)
+  sumber      String   @default("PANITIA")
+  pengunggah  String?
+  /// true = kiriman publik yang belum diverifikasi panitia
+  menunggu    Boolean  @default(false)
   createdAt   DateTime @default(now())
 
   @@index([wilayah, kegiatan])
+  @@index([menunggu])
 }

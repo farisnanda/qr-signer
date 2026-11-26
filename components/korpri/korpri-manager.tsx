@@ -5,7 +5,16 @@ import { useRouter } from "next/navigation"
 import { ExternalLink, Loader2, Trash2, Upload } from "lucide-react"
 import { KORPRI_DENAH, KORPRI_KEGIATAN, KORPRI_WILAYAH, type KorpriSettingData, type WilayahId } from "@/lib/korpri-shared"
 
-type Foto = { id: string; wilayah: string; kegiatan: string; judul: string; aktif: boolean; ukuran: number }
+type Foto = {
+  id: string
+  wilayah: string
+  kegiatan: string
+  judul: string
+  aktif: boolean
+  ukuran: number
+  menunggu: boolean
+  pengunggah: string | null
+}
 
 const API = "/qr-signer/api/admin/korpri"
 const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/svg+xml"]
@@ -353,12 +362,97 @@ function PhotoList({ fotos }: { fotos: Foto[] }) {
   )
 }
 
+/** Antrean verifikasi: kiriman publik tayang hanya setelah panitia menyetujui. */
+function ReviewQueue({ fotos }: { fotos: Foto[] }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState("")
+
+  async function act(id: string, fn: () => Promise<string | null>) {
+    setBusy(id)
+    setError("")
+    const err = await fn()
+    if (err) setError(err)
+    setBusy(null)
+    router.refresh()
+  }
+
+  if (fotos.length === 0) return null
+
+  return (
+    <section className={`${card} border-amber-300 bg-amber-50/40`}>
+      <h2 className="text-base font-bold text-slate-900">
+        Menunggu verifikasi <span className="font-normal text-slate-500">({fotos.length})</span>
+      </h2>
+      <p className="mt-1 text-xs text-slate-600">
+        Kiriman dari pengunjung. Periksa kelayakannya, atur jenis kegiatan bila perlu, lalu setujui untuk menayangkan atau tolak untuk menghapus.
+      </p>
+      {error && (
+        <p className="mt-3 text-sm text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+      <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {fotos.map((f) => (
+          <li key={f.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <a href={`/qr-signer/api/korpri/foto/${f.id}`} target="_blank" rel="noreferrer">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/qr-signer/api/korpri/foto/${f.id}?v=thumb`} alt={f.judul} loading="lazy" className="aspect-[4/3] w-full bg-slate-100 object-cover" />
+            </a>
+            <div className="space-y-2 p-3">
+              <p className="truncate text-sm font-medium text-slate-900" title={f.judul}>
+                {f.judul}
+              </p>
+              <p className="text-xs text-slate-500">
+                {KORPRI_WILAYAH.find((w) => w.id === f.wilayah)?.nama} · {f.pengunggah ?? "Anonim"}
+              </p>
+              <select
+                value={f.kegiatan}
+                disabled={busy === f.id}
+                aria-label={`Jenis kegiatan ${f.judul}`}
+                onChange={(e) => act(f.id, () => call("PATCH", `${API}/foto/${f.id}`, { kegiatan: e.target.value }))}
+                className={`${field} !py-1.5 text-xs`}
+              >
+                {KORPRI_KEGIATAN.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.nama}
+                  </option>
+                ))}
+              </select>
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={busy === f.id}
+                  onClick={() => act(f.id, () => call("PATCH", `${API}/foto/${f.id}`, { aktif: true }))}
+                  className="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  Setujui
+                </button>
+                <button
+                  type="button"
+                  disabled={busy === f.id}
+                  onClick={() => act(f.id, () => call("DELETE", `${API}/foto/${f.id}`))}
+                  className="flex-1 rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                >
+                  Tolak
+                </button>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export function KorpriManager({ setting, fotos }: { setting: KorpriSettingData; fotos: Foto[] }) {
   return (
     <div className="space-y-6">
       <SettingCard setting={setting} />
+      <ReviewQueue fotos={fotos.filter((f) => f.menunggu)} />
       <UploadCard />
-      <PhotoList fotos={fotos} />
+      <PhotoList fotos={fotos.filter((f) => !f.menunggu)} />
     </div>
   )
 }

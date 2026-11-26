@@ -12,8 +12,11 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
   if (!body) return Response.json({ error: "Data tidak valid" }, { status: 400 })
 
-  const data: { aktif?: boolean; judul?: string; wilayah?: string; kegiatan?: string } = {}
-  if (typeof body.aktif === "boolean") data.aktif = body.aktif
+  const data: { aktif?: boolean; menunggu?: boolean; judul?: string; wilayah?: string; kegiatan?: string } = {}
+  if (typeof body.aktif === "boolean") {
+    data.aktif = body.aktif
+    if (body.aktif) data.menunggu = false // menayangkan = menyetujui kiriman publik
+  }
   if (typeof body.judul === "string" && body.judul.trim()) data.judul = body.judul.trim().slice(0, 120)
   if (body.wilayah !== undefined) {
     if (!isWilayah(body.wilayah)) return Response.json({ error: "Wilayah tidak valid" }, { status: 400 })

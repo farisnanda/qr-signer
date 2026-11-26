@@ -14,7 +14,7 @@ export default async function AdminKorpriPage() {
     getKorpriSetting(),
     prisma.korpriFoto.findMany({
       orderBy: { createdAt: "desc" },
-      select: { id: true, wilayah: true, kegiatan: true, judul: true, aktif: true, ukuran: true },
+      select: { id: true, wilayah: true, kegiatan: true, judul: true, aktif: true, ukuran: true, menunggu: true, pengunggah: true },
     }),
   ])
 

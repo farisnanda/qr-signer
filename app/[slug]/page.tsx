@@ -5,6 +5,7 @@ import { KORPRI_DENAH, getKorpriSetting, isWilayah } from "@/lib/korpri"
 import { MITRA, WILAYAH_INFO } from "@/lib/korpri-content"
 import { WilayahTabs, type DenahSrc } from "@/components/korpri/wilayah-tabs"
 import { Gallery, type GalleryPhoto } from "@/components/korpri/gallery"
+import { KirimFoto } from "@/components/korpri/kirim-foto"
 import { HeroTrio } from "@/components/korpri/hero-trio"
 
 export const dynamic = "force-dynamic"
@@ -187,10 +188,28 @@ export default async function KorpriLandingPage({ params }: { params: Promise<{ 
         </div>
       </section>
 
-      {/* ───────── 03 Mitra ───────── */}
+      {/* ───────── 03 Kirim foto ───────── */}
+      <section id="kirim-foto" className="kp-sec scroll-mt-14">
+        <div className="kp-wrap grid gap-10 md:grid-cols-12">
+          <SectionLabel no="03">Kirim foto</SectionLabel>
+          <div className="min-w-0 md:col-span-9">
+            <div className="kp-reveal flex flex-col gap-8 border-t border-[var(--kp-ink)] pt-8 md:flex-row md:items-end md:justify-between">
+              <div>
+                <h2 className="kp-display max-w-2xl text-[clamp(1.7rem,3.6vw,2.9rem)]">Punya foto kegiatan? Kirimkan.</h2>
+                <p className="mt-5 max-w-xl text-pretty text-[var(--kp-ink-2)]">
+                  Foto dari kamu diperiksa panitia lebih dulu. Yang layak akan ditayangkan di galeri, lengkap dengan nama pengirim bila diisi.
+                </p>
+              </div>
+              <KirimFoto />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ───────── 04 Mitra ───────── */}
       <section className="kp-sec kp-tint">
         <div className="kp-wrap grid gap-10 md:grid-cols-12">
-          <SectionLabel no="03">Didukung oleh</SectionLabel>
+          <SectionLabel no="04">Didukung oleh</SectionLabel>
           <div className="min-w-0 md:col-span-9">
             <h2 className="kp-display kp-reveal max-w-3xl text-[clamp(1.7rem,3.6vw,2.9rem)]">
               Perangkat daerah, rumah sakit, dan mitra yang bergerak bersama.
