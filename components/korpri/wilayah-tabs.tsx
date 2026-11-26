@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react"
 import { Map as MapIcon, MapPin, Minus, Plus, X } from "lucide-react"
 import type { ServiceGroup, WilayahInfo } from "@/lib/korpri-content"
 
-const FOTO = (id: string) => `/qr-signer/api/korpri/foto/${id}`
+export type DenahSrc = { thumb: string; full: string }
 const VISIBLE = 5 // layanan yang langsung tampil per kelompok; sisanya lewat tombol rincian
 
 /** Lightbox denah lokasi: dapat diperbesar (tombol, atau ketuk gambar). */
-function DenahDialog({ id, judul, onClose }: { id: string; judul: string; onClose: () => void }) {
+function DenahDialog({ src, judul, onClose }: { src: string; judul: string; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [zoom, setZoom] = useState(1)
 
@@ -43,7 +43,7 @@ function DenahDialog({ id, judul, onClose }: { id: string; judul: string; onClos
         <div className="min-h-0 flex-1 overflow-auto px-4 pb-6 sm:px-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={FOTO(id)}
+            src={src}
             alt={`Denah titik layanan ${judul}`}
             onClick={() => setZoom((z) => (z > 1 ? 1 : 2.5))}
             style={{ width: `${zoom * 100}%`, maxWidth: "none", cursor: zoom > 1 ? "zoom-out" : "zoom-in" }}
@@ -90,7 +90,7 @@ function GroupList({ group, index }: { group: ServiceGroup; index: number }) {
   )
 }
 
-export function WilayahTabs({ wilayah, denah }: { wilayah: WilayahInfo[]; denah: Record<string, string> }) {
+export function WilayahTabs({ wilayah, denah }: { wilayah: WilayahInfo[]; denah: Record<string, DenahSrc> }) {
   const [active, setActive] = useState(wilayah[0].id)
   const [denahOpen, setDenahOpen] = useState(false)
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
@@ -108,7 +108,7 @@ export function WilayahTabs({ wilayah, denah }: { wilayah: WilayahInfo[]; denah:
 
   const index = wilayah.findIndex((w) => w.id === active)
   const w = wilayah[index]
-  const denahId = denah[w.id]
+  const denahSrc = denah[w.id]
 
   function onKeyDown(e: React.KeyboardEvent) {
     const n = wilayah.length
@@ -167,10 +167,28 @@ export function WilayahTabs({ wilayah, denah }: { wilayah: WilayahInfo[]; denah:
           )}
           <p className="mt-1 text-[var(--kp-ink-2)]">07.00 WIB – selesai</p>
           <p className="mt-5 max-w-xs text-sm text-[var(--kp-ink-3)]">Denah: {w.denahCatatan}.</p>
-          {denahId && (
-            <button type="button" onClick={() => setDenahOpen(true)} className="kp-link mt-6 text-[var(--kp-accent)]">
-              <MapIcon className="h-4 w-4" aria-hidden />
-              Lihat Denah Titik Layanan
+          {denahSrc && (
+            <button
+              type="button"
+              onClick={() => setDenahOpen(true)}
+              aria-label={`Perbesar denah titik layanan ${w.nama}`}
+              className="group mt-7 block w-full overflow-hidden rounded-[var(--kp-r-md)] border border-[var(--kp-line-strong)] bg-[var(--kp-bg-2)] text-left"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={denahSrc.thumb}
+                alt={`Denah titik layanan ${w.nama}`}
+                loading="lazy"
+                decoding="async"
+                className="block h-auto max-h-[38svh] w-full object-contain transition-transform duration-700 [transition-timing-function:var(--kp-ease)] group-hover:scale-[1.02]"
+              />
+              <span className="flex items-center justify-between gap-3 border-t border-[var(--kp-line)] bg-[var(--kp-bg)] px-4 py-3 text-sm font-bold text-[var(--kp-accent)]">
+                <span className="inline-flex items-center gap-2">
+                  <MapIcon className="h-4 w-4" aria-hidden />
+                  Denah titik layanan
+                </span>
+                <span className="font-semibold text-[var(--kp-ink-3)]">Ketuk untuk memperbesar</span>
+              </span>
             </button>
           )}
         </div>
@@ -183,7 +201,7 @@ export function WilayahTabs({ wilayah, denah }: { wilayah: WilayahInfo[]; denah:
         </div>
       </div>
 
-      {denahOpen && denahId && <DenahDialog id={denahId} judul={w.nama} onClose={() => setDenahOpen(false)} />}
+      {denahOpen && denahSrc && <DenahDialog src={denahSrc.full} judul={w.nama} onClose={() => setDenahOpen(false)} />}
     </div>
   )
 }

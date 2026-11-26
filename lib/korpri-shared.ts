@@ -27,12 +27,6 @@ export function isKegiatan(v: unknown): v is string {
   return v === KORPRI_DENAH || KORPRI_KEGIATAN.some((k) => k.id === v)
 }
 
-export const KORPRI_IMAGE_TYPES: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-}
-
 /** Maks ukuran satu foto (byte). Foto asli disimpan apa adanya, jadi diberi batas longgar. */
 export const KORPRI_MAX_PHOTO_BYTES = 30 * 1024 * 1024
 

@@ -172,6 +172,30 @@
   background: var(--kp-bg);
   color: var(--kp-ink);
 }
+
+/* Logo HUT 55 di belakang hero. Resolusi aslinya kecil, jadi dipakai sebagai cahaya merek:
+   diperbesar, sedikit diburamkan, transparan, dan memudar ke tepi. Hanya transform & opacity beranimasi. */
+.kp-logo-ghost {
+  margin-top: 4svh;
+  width: min(clamp(20rem, 84svh, 58rem), 108vw);
+  height: auto;
+  max-width: none;
+  opacity: 0.17;
+  filter: blur(1px) saturate(1.2);
+  -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
+  user-select: none;
+  animation: kp-logo-in 1.8s var(--kp-ease) both, kp-float 16s ease-in-out 1.8s infinite alternate;
+}
+@keyframes kp-logo-in {
+  from { opacity: 0; transform: scale(1.12); }
+  to   { opacity: 0.17; transform: scale(1); }
+}
+@keyframes kp-float {
+  from { translate: 0 0; }
+  to   { translate: 0 1.6%; }
+}
+
 /* Kubah cahaya di belakang tokoh */
 .kp-halo {
   position: absolute;

@@ -1,11 +1,11 @@
 import { randomUUID } from "crypto"
 import sharp from "sharp"
+import { normalizeImage, type ProcessedImage } from "@/lib/korpri-image"
 import { prisma } from "@/lib/prisma"
 import { requireAdminRole } from "@/lib/security"
-import { KORPRI_IMAGE_TYPES, KORPRI_MAX_PHOTO_BYTES, isKegiatan, isWilayah } from "@/lib/korpri"
+import { KORPRI_MAX_PHOTO_BYTES, isKegiatan, isWilayah } from "@/lib/korpri"
 import { KorpriStorageFullError, assertKorpriSpace, removeKorpriFiles, writeKorpriFile } from "@/lib/korpri-storage"
 
-const FORMAT_TO_TYPE: Record<string, string> = { jpeg: "image/jpeg", png: "image/png", webp: "image/webp" }
 const THUMB_WIDTH = 900
 const THUMB_MAX_BYTES = 150 * 1024
 
@@ -44,37 +44,30 @@ export async function PUT(request: Request) {
   const input = Buffer.from(await request.arrayBuffer())
   if (input.length !== declared) return Response.json({ error: "Unggahan tidak lengkap" }, { status: 400 })
 
-  // Jenis file ditentukan dari isinya, bukan dari header yang bisa dipalsukan.
-  let meta: sharp.Metadata
+  // Jenis file ditentukan dari isinya, bukan dari header yang bisa dipalsukan. SVG dirender jadi WebP.
+  let file: ProcessedImage | null
   try {
-    meta = await sharp(input).metadata()
+    file = await normalizeImage(input)
   } catch {
     return Response.json({ error: "Berkas bukan gambar yang valid" }, { status: 415 })
   }
-  const contentType = meta.format ? FORMAT_TO_TYPE[meta.format] : undefined
-  if (!contentType || !meta.width || !meta.height) {
-    return Response.json({ error: "Format tidak didukung. Gunakan JPG, PNG, atau WebP." }, { status: 415 })
-  }
-  // Orientasi EXIF 5-8 = foto diputar 90 derajat; simpan dimensi setelah diputar.
-  const turned = (meta.orientation ?? 1) >= 5
-  const lebar = turned ? meta.height : meta.width
-  const tinggi = turned ? meta.width : meta.height
+  if (!file) return Response.json({ error: "Format tidak didukung. Gunakan JPG, PNG, WebP, atau SVG." }, { status: 415 })
 
   try {
-    await assertKorpriSpace(input.length)
+    await assertKorpriSpace(file.buffer.length)
   } catch (err) {
     if (err instanceof KorpriStorageFullError) return Response.json({ error: err.message }, { status: 507 })
     return Response.json({ error: "Gagal memeriksa penyimpanan" }, { status: 500 })
   }
 
   const base = `${wilayah}/${randomUUID()}`
-  const fileKey = `${base}.${KORPRI_IMAGE_TYPES[contentType]}`
+  const fileKey = `${base}.${file.ext}`
   const thumbKey = `${base}.thumb.webp`
   try {
-    await writeKorpriFile(thumbKey, await makeThumb(input))
-    await writeKorpriFile(fileKey, input)
+    await writeKorpriFile(thumbKey, await makeThumb(file.buffer))
+    await writeKorpriFile(fileKey, file.buffer)
     const foto = await prisma.korpriFoto.create({
-      data: { wilayah, kegiatan, judul, fileKey, thumbKey, contentType, ukuran: input.length, lebar, tinggi },
+      data: { wilayah, kegiatan, judul, fileKey, thumbKey, contentType: file.contentType, ukuran: file.buffer.length, lebar: file.lebar, tinggi: file.tinggi },
     })
     return Response.json({ ok: true, id: foto.id })
   } catch (err) {

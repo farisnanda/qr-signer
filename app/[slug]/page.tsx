@@ -3,7 +3,7 @@ import { ArrowDown, ArrowRight } from "lucide-react"
 import { prisma } from "@/lib/prisma"
 import { KORPRI_DENAH, getKorpriSetting, isWilayah } from "@/lib/korpri"
 import { MITRA, WILAYAH_INFO } from "@/lib/korpri-content"
-import { WilayahTabs } from "@/components/korpri/wilayah-tabs"
+import { WilayahTabs, type DenahSrc } from "@/components/korpri/wilayah-tabs"
 import { Gallery, type GalleryPhoto } from "@/components/korpri/gallery"
 import { HeroTrio } from "@/components/korpri/hero-trio"
 
@@ -49,11 +49,21 @@ export default async function KorpriLandingPage({ params }: { params: Promise<{ 
   })
 
   const photos: GalleryPhoto[] = []
-  const denah: Record<string, string> = {}
+  // Denah bawaan (aset statis per kabupaten); denah yang diunggah admin menimpanya.
+  const denah: Record<string, DenahSrc> = Object.fromEntries(
+    WILAYAH_INFO.map((w) => [
+      w.id,
+      { thumb: `/qr-signer/assets/korpri/denah-${w.id}-thumb.webp`, full: `/qr-signer/assets/korpri/denah-${w.id}.webp` },
+    ]),
+  )
+  const denahDiganti = new Set<string>()
   for (const r of rows) {
     if (!isWilayah(r.wilayah)) continue
     if (r.kegiatan === KORPRI_DENAH) {
-      denah[r.wilayah] ??= r.id // terbaru menang
+      if (!denahDiganti.has(r.wilayah)) {
+        denahDiganti.add(r.wilayah) // terbaru menang
+        denah[r.wilayah] = { thumb: `/qr-signer/api/korpri/foto/${r.id}?v=thumb`, full: `/qr-signer/api/korpri/foto/${r.id}` }
+      }
     } else {
       photos.push({ ...r, wilayah: r.wilayah })
     }
@@ -71,7 +81,8 @@ export default async function KorpriLandingPage({ params }: { params: Promise<{ 
       <nav aria-label="Navigasi halaman" className="fixed inset-x-0 top-0 z-30 bg-[var(--kp-bg)]/70 backdrop-blur-md">
         <div className="kp-wrap flex h-14 items-center justify-between">
           <a href="#" className="flex items-center gap-2.5 whitespace-nowrap text-sm font-bold tracking-tight no-underline">
-            <span className="h-2 w-2 rounded-full bg-[var(--kp-accent)]" aria-hidden />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/qr-signer/assets/korpri/logo-hut55.webp" alt="" width={720} height={734} className="h-8 w-auto" />
             KORPRI Jatim
           </a>
           <div className="flex items-center gap-6 text-sm font-semibold text-[var(--kp-ink-2)]">
@@ -90,8 +101,10 @@ export default async function KorpriLandingPage({ params }: { params: Promise<{ 
 
       {/* ───────── Hero ───────── */}
       <header className="kp-hero relative flex min-h-[100svh] flex-col justify-end overflow-hidden pb-8 pt-24 sm:pb-12">
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[16%] flex justify-center">
-          <div className="kp-ghost kp-drift text-[clamp(14rem,42vw,40rem)]">55</div>
+        {/* Logo HUT 55 sebagai cahaya merek raksasa di belakang hero: transparan, lembut, memudar di tepi */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 flex justify-center overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <div className="kp-drift relative"><img src="/qr-signer/assets/korpri/logo-hut55.webp" alt="" width={720} height={734} fetchPriority="low" decoding="async" className="kp-logo-ghost" /></div>
         </div>
 
         <div className="kp-wrap relative">

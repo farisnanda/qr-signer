@@ -8,7 +8,7 @@ import { KORPRI_DENAH, KORPRI_KEGIATAN, KORPRI_WILAYAH, type KorpriSettingData, 
 type Foto = { id: string; wilayah: string; kegiatan: string; judul: string; aktif: boolean; ukuran: number }
 
 const API = "/qr-signer/api/admin/korpri"
-const ALLOWED = ["image/jpeg", "image/png", "image/webp"]
+const ALLOWED = ["image/jpeg", "image/png", "image/webp", "image/svg+xml"]
 const MAX_MB = 30
 const MAX_RETRY = 3
 
@@ -169,7 +169,7 @@ function UploadCard() {
     setFailed(
       all
         .filter((f) => !ok.includes(f))
-        .map((f) => ({ name: f.name, error: ALLOWED.includes(f.type) ? `Lebih dari ${MAX_MB} MB` : "Bukan JPG/PNG/WebP" })),
+        .map((f) => ({ name: f.name, error: ALLOWED.includes(f.type) ? `Lebih dari ${MAX_MB} MB` : "Bukan JPG/PNG/WebP/SVG" })),
     )
     setFiles(ok)
   }
@@ -216,7 +216,7 @@ function UploadCard() {
         </label>
       </div>
       <label className="mt-3 block">
-        <span className="text-xs font-medium text-slate-600">Berkas (JPG / PNG / WebP, maks {MAX_MB} MB per foto; boleh banyak sekaligus)</span>
+        <span className="text-xs font-medium text-slate-600">Berkas (JPG / PNG / WebP / SVG, maks {MAX_MB} MB per foto; boleh banyak sekaligus)</span>
         <input
           ref={fileRef}
           type="file"
