@@ -1,6 +1,7 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useState } from "react"
+import { DropZone } from "@/components/korpri/drop-zone"
 import { useRouter } from "next/navigation"
 import { ExternalLink, Loader2, Trash2, Upload } from "lucide-react"
 import { KORPRI_DENAH, KORPRI_FOTO, KORPRI_WILAYAH, type KorpriSettingData, type WilayahId } from "@/lib/korpri-shared"
@@ -163,7 +164,6 @@ function SettingCard({ setting }: { setting: KorpriSettingData }) {
 
 function UploadCard() {
   const router = useRouter()
-  const fileRef = useRef<HTMLInputElement>(null)
   const [wilayah, setWilayah] = useState<WilayahId>("madiun")
   const [isDenah, setIsDenah] = useState(false)
   const [files, setFiles] = useState<File[]>([])
@@ -172,8 +172,7 @@ function UploadCard() {
 
   const uploading = done !== null
 
-  function pick(list: FileList | null) {
-    const all = Array.from(list ?? [])
+  function pick(all: File[]) {
     const ok = all.filter((f) => ALLOWED.includes(f.type) && f.size <= MAX_MB * 1024 * 1024)
     setFailed(
       all
@@ -193,7 +192,6 @@ function UploadCard() {
     }
     setFailed(errors)
     setFiles([])
-    if (fileRef.current) fileRef.current.value = ""
     setDone(null)
     router.refresh()
   }
@@ -215,18 +213,15 @@ function UploadCard() {
         <input type="checkbox" checked={isDenah} onChange={(e) => setIsDenah(e.target.checked)} disabled={uploading} className="h-4 w-4" />
         Berkas ini denah lokasi (bukan foto galeri)
       </label>
-      <label className="mt-3 block">
-        <span className="text-xs font-medium text-slate-600">Berkas (JPG / PNG / WebP / SVG, maks {MAX_MB} MB per foto; boleh banyak sekaligus)</span>
-        <input
-          ref={fileRef}
-          type="file"
-          accept={ALLOWED.join(",")}
-          multiple
+      <div className="mt-3">
+        <DropZone
+          accept={ALLOWED}
           disabled={uploading}
-          onChange={(e) => pick(e.target.files)}
-          className="mt-1 block w-full text-sm text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
+          onFiles={pick}
+          selected={files.length}
+          hint={`JPG, PNG, WebP, SVG · maks ${MAX_MB} MB per foto · boleh banyak sekaligus`}
         />
-      </label>
+      </div>
       {isDenah && (
         <p className="mt-2 text-xs text-slate-500">Denah terbaru yang diunggah untuk tiap kabupaten dipakai di tombol “Lihat Denah Titik Layanan”.</p>
       )}

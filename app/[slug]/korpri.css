@@ -367,6 +367,73 @@
 .kp-iconbtn:hover {
   background: oklch(1 0 0 / 0.2);
 }
+.kp-iconbtn {
+  transition: background 0.3s var(--kp-ease), scale 0.3s var(--kp-ease);
+}
+.kp-iconbtn:active {
+  scale: 0.94;
+}
+
+/* Lightbox: foto baru masuk dari arah tombol yang ditekan; area geser horizontal tak mengganggu gulir vertikal. */
+.kp-stage {
+  touch-action: pan-y;
+  overflow: hidden;
+}
+@keyframes kp-slide {
+  from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 56px)) scale(0.97); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
+}
+.kp-slide {
+  animation: kp-slide 0.45s var(--kp-ease) both;
+}
+@keyframes kp-open {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.kp-dialog[open] > * {
+  animation: kp-open 0.4s var(--kp-ease) both;
+}
+
+/* Deretan thumbnail di lightbox */
+.kp-strip {
+  scrollbar-width: none;
+}
+.kp-strip::-webkit-scrollbar {
+  display: none;
+}
+.kp-thumb {
+  flex: none;
+  height: 3.75rem;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 0.6rem;
+  opacity: 0.5;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  cursor: pointer;
+  transition: opacity 0.3s var(--kp-ease), transform 0.3s var(--kp-ease), outline-color 0.3s var(--kp-ease);
+}
+.kp-thumb img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+}
+.kp-thumb[aria-current="true"] {
+  opacity: 1;
+  outline-color: var(--kp-on-dark);
+}
+.kp-thumb:active {
+  transform: scale(0.95);
+}
+@media (hover: hover) {
+  .kp-thumb:hover {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+  .kp-stage .kp-iconbtn:hover {
+    scale: 1.08;
+  }
+}
 
 /* Gerak: masuk bertahap saat dibuka, muncul saat digulir. Hanya transform & opacity. */
 @keyframes kp-in {

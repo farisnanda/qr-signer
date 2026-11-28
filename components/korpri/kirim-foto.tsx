@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { Check, Loader2, Send, X } from "lucide-react"
+import { DropZone } from "@/components/korpri/drop-zone"
 import {
   KORPRI_PUBLIC_MAX_BYTES,
   KORPRI_PUBLIC_MAX_FILES,
@@ -35,7 +36,6 @@ async function send(file: File, wilayah: string, nama: string): Promise<string |
 /** Tombol + dialog kiriman foto dari pengunjung. Foto baru tayang setelah diverifikasi panitia. */
 export function KirimFoto() {
   const ref = useRef<HTMLDialogElement>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
   const [wilayah, setWilayah] = useState<WilayahId>("madiun")
   const [nama, setNama] = useState("")
@@ -52,8 +52,7 @@ export function KirimFoto() {
     if (!open && d.open) d.close()
   }, [open])
 
-  function pick(list: FileList | null) {
-    const all = Array.from(list ?? [])
+  function pick(all: File[]) {
     const issues: string[] = []
     const ok = all.filter((f) => {
       if (!ALLOWED.includes(f.type)) return issues.push(`${f.name}: bukan JPG/PNG/WebP`), false
@@ -80,7 +79,6 @@ export function KirimFoto() {
     setProblems(issues)
     setSent(okCount)
     setFiles([])
-    if (fileRef.current) fileRef.current.value = ""
     setProgress(null)
   }
 
@@ -136,18 +134,16 @@ export function KirimFoto() {
               />
             </label>
 
-            <label className="mt-4 block text-sm font-semibold">
-              Foto (JPG, PNG, WebP · maks {MAX_MB} MB · hingga {KORPRI_PUBLIC_MAX_FILES} foto)
-              <input
-                ref={fileRef}
-                type="file"
-                accept={ALLOWED.join(",")}
-                multiple
+            <div className="mt-4">
+              <DropZone
+                tone="dark"
+                accept={ALLOWED}
                 disabled={sending}
-                onChange={(e) => pick(e.target.files)}
-                className="mt-1.5 block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-white file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-slate-900"
+                onFiles={pick}
+                selected={files.length}
+                hint={`JPG, PNG, WebP · maks ${MAX_MB} MB · hingga ${KORPRI_PUBLIC_MAX_FILES} foto`}
               />
-            </label>
+            </div>
 
             <label className="mt-5 flex items-start gap-3 text-sm text-[var(--kp-on-dark-2)]">
               <input type="checkbox" checked={setuju} onChange={(e) => setSetuju(e.target.checked)} className="mt-1 h-4 w-4 shrink-0" />

@@ -26,6 +26,9 @@ function Lightbox({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [loaded, setLoaded] = useState<string | null>(null)
+  const [dir, setDir] = useState(1)
+  const drag = useRef<number | null>(null)
+  const strip = useRef<HTMLDivElement>(null)
   const p = photos[index]
   const w = wilayahNama(p.wilayah)
 
@@ -34,7 +37,30 @@ function Lightbox({
     if (d && !d.open) d.showModal()
   }, [])
 
-  const go = (d: number) => onIndex((index + d + photos.length) % photos.length)
+  // Muat lebih dulu foto sebelum/sesudahnya agar "next" terasa seketika.
+  useEffect(() => {
+    if (photos.length < 2) return
+    for (const d of [1, -1]) {
+      const n = photos[(index + d + photos.length) % photos.length]
+      new Image().src = `${FOTO(n.id)}?v=thumb`
+      new Image().src = FOTO(n.id)
+    }
+  }, [index, photos])
+
+  // Thumbnail aktif selalu di tengah deretan.
+  useEffect(() => {
+    strip.current?.querySelector<HTMLElement>("[aria-current='true']")?.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" })
+  }, [index])
+
+  const jump = (to: number) => {
+    if (to === index) return
+    setDir(to > index ? 1 : -1)
+    onIndex(to)
+  }
+  const go = (d: number) => {
+    setDir(d)
+    onIndex((index + d + photos.length) % photos.length)
+  }
 
   return (
     <dialog
@@ -63,22 +89,37 @@ function Lightbox({
           </div>
         </div>
 
-        <div className="relative min-h-0 flex-1">
-          {/* eslint-disable @next/next/no-img-element */}
-          <img
-            src={`${FOTO(p.id)}?v=thumb`}
-            alt=""
-            aria-hidden
-            className="absolute inset-0 h-full w-full object-contain p-2 sm:p-6"
-          />
-          <img
-            key={p.id}
-            src={FOTO(p.id)}
-            alt={p.judul}
-            onLoad={() => setLoaded(p.id)}
-            className={`absolute inset-0 h-full w-full object-contain p-2 transition-opacity duration-500 sm:p-6 ${loaded === p.id ? "opacity-100" : "opacity-0"}`}
-          />
-          {/* eslint-enable @next/next/no-img-element */}
+        <div
+          className="kp-stage relative min-h-0 flex-1"
+          onPointerDown={(e) => {
+            drag.current = e.clientX
+          }}
+          onPointerUp={(e) => {
+            const start = drag.current
+            drag.current = null
+            if (start !== null && photos.length > 1 && Math.abs(e.clientX - start) > 50) go(e.clientX < start ? 1 : -1)
+          }}
+          onPointerCancel={() => (drag.current = null)}
+        >
+          {/* Dibungkus dan diberi key per foto, sehingga tiap pindah foto memutar animasi geser searah. */}
+          <div key={p.id} className="kp-slide absolute inset-0" style={{ ["--dir" as string]: dir }}>
+            {/* eslint-disable @next/next/no-img-element */}
+            <img
+              src={`${FOTO(p.id)}?v=thumb`}
+              alt=""
+              aria-hidden
+              draggable={false}
+              className="absolute inset-0 h-full w-full object-contain p-2 sm:p-6"
+            />
+            <img
+              src={FOTO(p.id)}
+              alt={p.judul}
+              draggable={false}
+              onLoad={() => setLoaded(p.id)}
+              className={`kp-photo absolute inset-0 h-full w-full object-contain p-2 transition-opacity duration-500 sm:p-6 ${loaded === p.id ? "opacity-100" : "opacity-0"}`}
+            />
+            {/* eslint-enable @next/next/no-img-element */}
+          </div>
           {photos.length > 1 && (
             <>
               <button type="button" className="kp-iconbtn absolute left-2 top-1/2 -translate-y-1/2 sm:left-5" aria-label="Foto sebelumnya" onClick={() => go(-1)}>
@@ -91,12 +132,30 @@ function Lightbox({
           )}
         </div>
 
-        <div className="p-4 sm:p-6">
+        <div className="p-4 pb-2 sm:p-6 sm:pb-3">
           <p className="kp-display text-xl sm:text-2xl">{p.judul}</p>
           <p className="mt-1 text-sm text-[var(--kp-on-dark-2)]">
             {w?.nama} · {w?.tanggal} November
           </p>
         </div>
+
+        {photos.length > 1 && (
+          <div ref={strip} className="kp-strip flex gap-2 overflow-x-auto px-4 pb-4 sm:px-6 sm:pb-6" role="group" aria-label="Pilih foto">
+            {photos.map((t, i) => (
+              <button
+                key={t.id}
+                type="button"
+                aria-label={`Foto ${i + 1}: ${t.judul}`}
+                aria-current={i === index}
+                onClick={() => jump(i)}
+                className="kp-thumb"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`${FOTO(t.id)}?v=thumb`} alt="" loading="lazy" decoding="async" draggable={false} />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </dialog>
   )
