@@ -3,7 +3,7 @@ import sharp from "sharp"
 import { normalizeImage, type ProcessedImage } from "@/lib/korpri-image"
 import { prisma } from "@/lib/prisma"
 import { requireAdminRole } from "@/lib/security"
-import { KORPRI_MAX_PHOTO_BYTES, isKegiatan, isWilayah } from "@/lib/korpri"
+import { KORPRI_FOTO, KORPRI_MAX_PHOTO_BYTES, isKegiatan, isWilayah } from "@/lib/korpri"
 import { KorpriStorageFullError, assertKorpriSpace, removeKorpriFiles, writeKorpriFile } from "@/lib/korpri-storage"
 
 const THUMB_WIDTH = 900
@@ -30,9 +30,9 @@ export async function PUT(request: Request) {
 
   const q = new URL(request.url).searchParams
   const wilayah = q.get("wilayah")
-  const kegiatan = q.get("kegiatan")
+  const kegiatan = q.get("kegiatan") ?? KORPRI_FOTO
   if (!isWilayah(wilayah)) return Response.json({ error: "Wilayah tidak valid" }, { status: 400 })
-  if (!isKegiatan(kegiatan)) return Response.json({ error: "Jenis kegiatan tidak valid" }, { status: 400 })
+  if (!isKegiatan(kegiatan)) return Response.json({ error: "Jenis berkas tidak valid" }, { status: 400 })
   const judul = (q.get("judul") || "").trim().slice(0, 120) || "Dokumentasi"
 
   const declared = parseInt(request.headers.get("content-length") || "", 10)

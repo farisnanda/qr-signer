@@ -9,22 +9,15 @@ export const KORPRI_WILAYAH = [
 export type WilayahId = (typeof KORPRI_WILAYAH)[number]["id"]
 
 /** "denah" bukan foto galeri: gambar denah lokasi tiap wilayah (lightbox di bagian wilayah). */
-export const KORPRI_KEGIATAN = [
-  { id: "khitan", nama: "Khitan Massal" },
-  { id: "nikah", nama: "Nikah Massal" },
-  { id: "kesehatan", nama: "Layanan Kesehatan & Vaksin" },
-  { id: "bansos", nama: "Sapa Bansos" },
-  { id: "bazar", nama: "Bazar UMKM & Pasar Murah" },
-  { id: "seremonial", nama: "Seremonial" },
-] as const
-
+/** Foto galeri hanya ditandai kabupatennya. Kolom `kegiatan` kini hanya membedakan foto biasa dan denah. */
+export const KORPRI_FOTO = "foto"
 export const KORPRI_DENAH = "denah"
 
 export function isWilayah(v: unknown): v is WilayahId {
   return KORPRI_WILAYAH.some((w) => w.id === v)
 }
 export function isKegiatan(v: unknown): v is string {
-  return v === KORPRI_DENAH || KORPRI_KEGIATAN.some((k) => k.id === v)
+  return v === KORPRI_DENAH || v === KORPRI_FOTO
 }
 
 /** Maks ukuran satu foto (byte). Foto asli disimpan apa adanya, jadi diberi batas longgar. */
@@ -32,8 +25,8 @@ export const KORPRI_MAX_PHOTO_BYTES = 30 * 1024 * 1024
 
 /** Maks foto per unduhan ZIP, dan maks total byte-nya (ZIP dirakit di server). */
 /** Kiriman foto dari publik: batas ukuran mentah, foto per unggahan di klien, dan antrean verifikasi. */
-export const KORPRI_PUBLIC_MAX_BYTES = 15 * 1024 * 1024
-export const KORPRI_PUBLIC_MAX_FILES = 5
+export const KORPRI_PUBLIC_MAX_BYTES = 10 * 1024 * 1024
+export const KORPRI_PUBLIC_MAX_FILES = 10
 export const KORPRI_PUBLIC_QUEUE_MAX = 400
 export const KORPRI_ZIP_MAX_FILES = 40
 export const KORPRI_ZIP_MAX_BYTES = 300 * 1024 * 1024

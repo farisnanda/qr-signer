@@ -179,7 +179,7 @@ export default async function KorpriLandingPage({ params }: { params: Promise<{ 
             <div className="kp-reveal">
               <h2 className="kp-display max-w-3xl text-[clamp(2rem,4.8vw,4rem)]">Simpan momennya, unduh fotonya.</h2>
               <p className="mt-6 max-w-xl text-pretty text-[var(--kp-ink-2)]">
-                Foto kegiatan dikelompokkan per kabupaten dan jenis kegiatan. Unduh satuan, atau pilih beberapa foto
+                Foto kegiatan dikelompokkan per kabupaten. Unduh satuan, atau pilih beberapa foto
                 lalu unduh sekaligus dalam satu berkas ZIP.
               </p>
             </div>

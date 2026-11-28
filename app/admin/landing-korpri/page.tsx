@@ -23,7 +23,7 @@ export default async function AdminKorpriPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">Landing HUT KORPRI ke-55</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Atur alamat halaman publik, lalu unggah foto dokumentasi per kabupaten dan jenis kegiatan.
+          Atur alamat halaman publik, lalu unggah foto dokumentasi per kabupaten.
         </p>
       </div>
       <KorpriManager setting={setting} fotos={fotos} />

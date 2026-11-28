@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Download, Images, X } from "lucide-react"
-import { KORPRI_KEGIATAN, KORPRI_WILAYAH, KORPRI_ZIP_MAX_FILES, type WilayahId } from "@/lib/korpri-shared"
+import { KORPRI_WILAYAH, KORPRI_ZIP_MAX_FILES, type WilayahId } from "@/lib/korpri-shared"
 
 export type GalleryPhoto = { id: string; wilayah: WilayahId; kegiatan: string; judul: string; lebar: number; tinggi: number }
 type Albums = Record<WilayahId, string | null>
@@ -11,7 +11,6 @@ const FOTO = (id: string) => `/qr-signer/api/korpri/foto/${id}`
 const PAGE = 24
 
 const wilayahNama = (id: string) => KORPRI_WILAYAH.find((w) => w.id === id)
-const kegiatanNama = (id: string) => KORPRI_KEGIATAN.find((k) => k.id === id)?.nama ?? id
 
 /** Pratinjau layar penuh: thumbnail tampil seketika, file asli menyusul di atasnya. */
 function Lightbox({
@@ -95,7 +94,7 @@ function Lightbox({
         <div className="p-4 sm:p-6">
           <p className="kp-display text-xl sm:text-2xl">{p.judul}</p>
           <p className="mt-1 text-sm text-[var(--kp-on-dark-2)]">
-            {kegiatanNama(p.kegiatan)} · {w?.nama} · {w?.tanggal}
+            {w?.nama} · {w?.tanggal} November
           </p>
         </div>
       </div>
@@ -105,21 +104,18 @@ function Lightbox({
 
 export function Gallery({ photos, albums }: { photos: GalleryPhoto[]; albums: Albums }) {
   const [wilayah, setWilayah] = useState<WilayahId | "all">("all")
-  const [kegiatan, setKegiatan] = useState<string>("all")
   const [shown, setShown] = useState(PAGE)
   const [open, setOpen] = useState<number | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
 
   const filtered = useMemo(
-    () => photos.filter((p) => (wilayah === "all" || p.wilayah === wilayah) && (kegiatan === "all" || p.kegiatan === kegiatan)),
-    [photos, wilayah, kegiatan],
+    () => photos.filter((p) => wilayah === "all" || p.wilayah === wilayah),
+    [photos, wilayah],
   )
   const visible = filtered.slice(0, shown)
 
-  // Hitungan per chip mengikuti filter lawannya, jadi pengunjung tahu pilihan mana yang kosong.
-  const countW = (id: WilayahId | "all") => photos.filter((p) => (id === "all" || p.wilayah === id) && (kegiatan === "all" || p.kegiatan === kegiatan)).length
-  const countK = (id: string) => photos.filter((p) => (id === "all" || p.kegiatan === id) && (wilayah === "all" || p.wilayah === wilayah)).length
+  const countW = (id: WilayahId | "all") => photos.filter((p) => id === "all" || p.wilayah === id).length
 
   function setFilter(fn: () => void) {
     fn()
@@ -159,16 +155,6 @@ export function Gallery({ photos, albums }: { photos: GalleryPhoto[]; albums: Al
           {KORPRI_WILAYAH.map((w) => (
             <button key={w.id} type="button" className="kp-chip" aria-pressed={wilayah === w.id} onClick={() => setFilter(() => setWilayah(w.id))}>
               {w.nama} <small>{countW(w.id)}</small>
-            </button>
-          ))}
-        </div>
-        <div role="group" aria-label="Filter jenis kegiatan" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
-          <button type="button" className="kp-chip" aria-pressed={kegiatan === "all"} onClick={() => setFilter(() => setKegiatan("all"))}>
-            Semua Kegiatan <small>{countK("all")}</small>
-          </button>
-          {KORPRI_KEGIATAN.map((k) => (
-            <button key={k.id} type="button" className="kp-chip" aria-pressed={kegiatan === k.id} onClick={() => setFilter(() => setKegiatan(k.id))}>
-              {k.nama} <small>{countK(k.id)}</small>
             </button>
           ))}
         </div>
@@ -225,7 +211,7 @@ export function Gallery({ photos, albums }: { photos: GalleryPhoto[]; albums: Al
                     >
                       <span className="block truncate text-sm font-bold leading-snug">{p.judul}</span>
                       <span className="block truncate text-xs opacity-80">
-                        {kegiatanNama(p.kegiatan)} · {wilayahNama(p.wilayah)?.nama}
+                        {wilayahNama(p.wilayah)?.nama}
                       </span>
                     </span>
                   )}

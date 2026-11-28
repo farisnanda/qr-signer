@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { ExternalLink, Loader2, Trash2, Upload } from "lucide-react"
-import { KORPRI_DENAH, KORPRI_KEGIATAN, KORPRI_WILAYAH, type KorpriSettingData, type WilayahId } from "@/lib/korpri-shared"
+import { KORPRI_DENAH, KORPRI_FOTO, KORPRI_WILAYAH, type KorpriSettingData, type WilayahId } from "@/lib/korpri-shared"
 
 type Foto = {
   id: string
@@ -165,7 +165,7 @@ function UploadCard() {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
   const [wilayah, setWilayah] = useState<WilayahId>("madiun")
-  const [kegiatan, setKegiatan] = useState<string>(KORPRI_KEGIATAN[0].id)
+  const [isDenah, setIsDenah] = useState(false)
   const [files, setFiles] = useState<File[]>([])
   const [done, setDone] = useState<number | null>(null)
   const [failed, setFailed] = useState<{ name: string; error: string }[]>([])
@@ -187,7 +187,7 @@ function UploadCard() {
     setDone(0)
     const errors: { name: string; error: string }[] = []
     for (let i = 0; i < files.length; i++) {
-      const err = await uploadOne(files[i], wilayah, kegiatan)
+      const err = await uploadOne(files[i], wilayah, isDenah ? KORPRI_DENAH : KORPRI_FOTO)
       if (err) errors.push({ name: files[i].name, error: err })
       setDone(i + 1)
     }
@@ -201,29 +201,20 @@ function UploadCard() {
   return (
     <section className={card}>
       <h2 className="text-base font-bold text-slate-900">Unggah foto</h2>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-xs font-medium text-slate-600">Kabupaten</span>
-          <select value={wilayah} onChange={(e) => setWilayah(e.target.value as WilayahId)} disabled={uploading} className={`${field} mt-1`}>
-            {KORPRI_WILAYAH.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.nama}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="text-xs font-medium text-slate-600">Jenis kegiatan</span>
-          <select value={kegiatan} onChange={(e) => setKegiatan(e.target.value)} disabled={uploading} className={`${field} mt-1`}>
-            {KORPRI_KEGIATAN.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.nama}
-              </option>
-            ))}
-            <option value={KORPRI_DENAH}>Denah lokasi (bukan foto galeri)</option>
-          </select>
-        </label>
-      </div>
+      <label className="mt-4 block">
+        <span className="text-xs font-medium text-slate-600">Kabupaten</span>
+        <select value={wilayah} onChange={(e) => setWilayah(e.target.value as WilayahId)} disabled={uploading} className={`${field} mt-1`}>
+          {KORPRI_WILAYAH.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.nama}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+        <input type="checkbox" checked={isDenah} onChange={(e) => setIsDenah(e.target.checked)} disabled={uploading} className="h-4 w-4" />
+        Berkas ini denah lokasi (bukan foto galeri)
+      </label>
       <label className="mt-3 block">
         <span className="text-xs font-medium text-slate-600">Berkas (JPG / PNG / WebP / SVG, maks {MAX_MB} MB per foto; boleh banyak sekaligus)</span>
         <input
@@ -236,7 +227,7 @@ function UploadCard() {
           className="mt-1 block w-full text-sm text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
         />
       </label>
-      {kegiatan === KORPRI_DENAH && (
+      {isDenah && (
         <p className="mt-2 text-xs text-slate-500">Denah terbaru yang diunggah untuk tiap kabupaten dipakai di tombol “Lihat Denah Titik Layanan”.</p>
       )}
 
@@ -323,19 +314,19 @@ function PhotoList({ fotos }: { fotos: Foto[] }) {
                   {KORPRI_WILAYAH.find((w) => w.id === f.wilayah)?.nama} · {(f.ukuran / 1024 / 1024).toFixed(1)} MB
                 </p>
                 <select
-                  value={f.kegiatan}
+                  value={f.wilayah}
                   disabled={busy === f.id}
-                  aria-label={`Jenis kegiatan ${f.judul}`}
-                  onChange={(e) => act(f.id, () => call("PATCH", `${API}/foto/${f.id}`, { kegiatan: e.target.value }))}
+                  aria-label={`Kabupaten ${f.judul}`}
+                  onChange={(e) => act(f.id, () => call("PATCH", `${API}/foto/${f.id}`, { wilayah: e.target.value }))}
                   className={`${field} !py-1.5 text-xs`}
                 >
-                  {KORPRI_KEGIATAN.map((k) => (
-                    <option key={k.id} value={k.id}>
-                      {k.nama}
+                  {KORPRI_WILAYAH.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.nama}
                     </option>
                   ))}
-                  <option value={KORPRI_DENAH}>Denah lokasi</option>
                 </select>
+                {f.kegiatan === KORPRI_DENAH && <p className="text-xs font-semibold text-blue-700">Denah lokasi (bukan foto galeri)</p>}
                 <div className="flex items-center justify-between pt-1">
                   <div className="flex items-center gap-2">
                     <Switch checked={f.aktif} label={`Tayangkan ${f.judul}`} onChange={() => act(f.id, () => call("PATCH", `${API}/foto/${f.id}`, { aktif: !f.aktif }))} />
@@ -385,7 +376,7 @@ function ReviewQueue({ fotos }: { fotos: Foto[] }) {
         Menunggu verifikasi <span className="font-normal text-slate-500">({fotos.length})</span>
       </h2>
       <p className="mt-1 text-xs text-slate-600">
-        Kiriman dari pengunjung. Periksa kelayakannya, atur jenis kegiatan bila perlu, lalu setujui untuk menayangkan atau tolak untuk menghapus.
+        Kiriman dari pengunjung. Periksa kelayakannya, ubah kabupatennya bila keliru, lalu setujui untuk menayangkan atau tolak untuk menghapus.
       </p>
       {error && (
         <p className="mt-3 text-sm text-red-600" role="alert">
@@ -408,15 +399,15 @@ function ReviewQueue({ fotos }: { fotos: Foto[] }) {
                 {KORPRI_WILAYAH.find((w) => w.id === f.wilayah)?.nama} · {f.pengunggah ?? "Anonim"}
               </p>
               <select
-                value={f.kegiatan}
+                value={f.wilayah}
                 disabled={busy === f.id}
-                aria-label={`Jenis kegiatan ${f.judul}`}
-                onChange={(e) => act(f.id, () => call("PATCH", `${API}/foto/${f.id}`, { kegiatan: e.target.value }))}
+                aria-label={`Kabupaten ${f.judul}`}
+                onChange={(e) => act(f.id, () => call("PATCH", `${API}/foto/${f.id}`, { wilayah: e.target.value }))}
                 className={`${field} !py-1.5 text-xs`}
               >
-                {KORPRI_KEGIATAN.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.nama}
+                {KORPRI_WILAYAH.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.nama}
                   </option>
                 ))}
               </select>

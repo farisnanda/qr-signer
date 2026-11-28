@@ -4,7 +4,7 @@
  */
 
 const WINDOW_MS = 10 * 60 * 1000
-const MAX_PER_WINDOW = 10
+const MAX_PER_WINDOW = 30
 const hits = new Map<string, number[]>()
 
 /** IP klien di belakang Apache: entri TERAKHIR X-Forwarded-For ditambahkan proxy kita, jadi tak bisa dipalsukan klien. */

@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Check, Loader2, Send, X } from "lucide-react"
 import {
-  KORPRI_KEGIATAN,
   KORPRI_PUBLIC_MAX_BYTES,
   KORPRI_PUBLIC_MAX_FILES,
   KORPRI_WILAYAH,
@@ -17,10 +16,10 @@ const MAX_MB = KORPRI_PUBLIC_MAX_BYTES / 1024 / 1024
 const input =
   "mt-1.5 block w-full rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-base text-white placeholder:text-white/40 focus:border-white/60 focus:outline-none [&>option]:text-slate-900"
 
-async function send(file: File, wilayah: string, kegiatan: string, nama: string): Promise<string | null> {
+async function send(file: File, wilayah: string, nama: string): Promise<string | null> {
   const judul = file.name.replace(/\.[^.]+$/, "")
   try {
-    const res = await fetch(`${API}?wilayah=${wilayah}&kegiatan=${kegiatan}`, {
+    const res = await fetch(`${API}?wilayah=${wilayah}`, {
       method: "POST",
       headers: { "Content-Type": file.type, "X-Judul": encodeURIComponent(judul), "X-Nama": encodeURIComponent(nama) },
       body: file,
@@ -39,7 +38,6 @@ export function KirimFoto() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [open, setOpen] = useState(false)
   const [wilayah, setWilayah] = useState<WilayahId>("madiun")
-  const [kegiatan, setKegiatan] = useState<string>(KORPRI_KEGIATAN[0].id)
   const [nama, setNama] = useState("")
   const [setuju, setSetuju] = useState(false)
   const [files, setFiles] = useState<File[]>([])
@@ -73,7 +71,7 @@ export function KirimFoto() {
     const issues: string[] = []
     let okCount = 0
     for (let i = 0; i < files.length; i++) {
-      const err = await send(files[i], wilayah, kegiatan, nama)
+      const err = await send(files[i], wilayah, nama)
       if (err) issues.push(`${files[i].name}: ${err}`)
       else okCount++
       setProgress(i + 1)
@@ -114,28 +112,16 @@ export function KirimFoto() {
               </div>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block text-sm font-semibold">
-                Kabupaten
-                <select value={wilayah} onChange={(e) => setWilayah(e.target.value as WilayahId)} disabled={sending} className={input}>
-                  {KORPRI_WILAYAH.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.nama}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block text-sm font-semibold">
-                Jenis kegiatan
-                <select value={kegiatan} onChange={(e) => setKegiatan(e.target.value)} disabled={sending} className={input}>
-                  {KORPRI_KEGIATAN.map((k) => (
-                    <option key={k.id} value={k.id}>
-                      {k.nama}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <label className="block text-sm font-semibold">
+              Foto diambil di
+              <select value={wilayah} onChange={(e) => setWilayah(e.target.value as WilayahId)} disabled={sending} className={input}>
+                {KORPRI_WILAYAH.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.nama}
+                  </option>
+                ))}
+              </select>
+            </label>
 
             <label className="mt-4 block text-sm font-semibold">
               Nama (opsional)

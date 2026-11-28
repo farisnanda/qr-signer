@@ -5,7 +5,7 @@ import { allowUpload, cleanText, clientIp, withImageSlot } from "@/lib/korpri-li
 import { prisma } from "@/lib/prisma"
 import { getKorpriSetting } from "@/lib/korpri"
 import {
-  KORPRI_KEGIATAN,
+  KORPRI_FOTO,
   KORPRI_PUBLIC_MAX_BYTES,
   KORPRI_PUBLIC_QUEUE_MAX,
   isWilayah,
@@ -25,9 +25,7 @@ export async function POST(request: Request) {
 
   const q = new URL(request.url).searchParams
   const wilayah = q.get("wilayah")
-  const kegiatan = q.get("kegiatan")
   if (!isWilayah(wilayah)) return Response.json({ error: "Pilih kabupaten" }, { status: 400 })
-  if (!KORPRI_KEGIATAN.some((k) => k.id === kegiatan)) return Response.json({ error: "Pilih jenis kegiatan" }, { status: 400 })
   // Nama pengirim lewat header (bukan URL) agar tak tercatat di log akses proxy.
   const header = (name: string) => {
     try {
@@ -83,7 +81,7 @@ export async function POST(request: Request) {
     await prisma.korpriFoto.create({
       data: {
         wilayah,
-        kegiatan: kegiatan as string,
+        kegiatan: KORPRI_FOTO,
         judul,
         fileKey,
         thumbKey,
