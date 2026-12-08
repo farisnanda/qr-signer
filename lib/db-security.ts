@@ -23,19 +23,25 @@ export function encryptSecretValue(secret: string): string {
   const cipher = createCipheriv("aes-256-gcm", getEncryptionKey(), iv)
   const encrypted = Buffer.concat([cipher.update(secret, "utf8"), cipher.final()])
   const tag = cipher.getAuthTag()
-  return [
-    ENCRYPTED_PREFIX,
-    iv.toString("base64url"),
-    tag.toString("base64url"),
-    encrypted.toString("base64url"),
-  ].join("")
+  return ENCRYPTED_PREFIX + [iv, tag, encrypted].map((b) => b.toString("base64url")).join(":")
 }
+
+// base64url tanpa padding: IV 12 byte = 16 karakter, tag GCM 16 byte = 22 karakter.
+const IV_CHARS = 16
+const TAG_CHARS = 22
 
 export function decryptSecretValue(value: string): string {
   if (!value.startsWith(ENCRYPTED_PREFIX)) return value
 
   const payload = value.slice(ENCRYPTED_PREFIX.length)
-  const [ivB64, tagB64, encryptedB64] = payload.split(":")
+  let [ivB64, tagB64, encryptedB64] = payload.split(":")
+  if (!tagB64 && !encryptedB64 && payload.length > IV_CHARS + TAG_CHARS) {
+    // Format lama yang keliru: bagian disambung TANPA pemisah ":" (tak pernah bisa dibaca kembali).
+    // Panjang IV dan tag tetap, jadi masih bisa dipecah; rahasia yang sudah tersimpan tidak hilang.
+    ivB64 = payload.slice(0, IV_CHARS)
+    tagB64 = payload.slice(IV_CHARS, IV_CHARS + TAG_CHARS)
+    encryptedB64 = payload.slice(IV_CHARS + TAG_CHARS)
+  }
   if (!ivB64 || !tagB64 || !encryptedB64) {
     throw new Error("Format secret 2FA terenkripsi tidak valid")
   }
