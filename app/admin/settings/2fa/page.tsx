@@ -19,10 +19,17 @@ export default function TwoFactorPage() {
   async function handleSetup() {
     setLoading(true)
     setError("")
-    const res = await fetch("/qr-signer/api/2fa/setup")
-    const data = await res.json()
+    let res: Response
+    try {
+      res = await fetch("/qr-signer/api/2fa/setup", { cache: "no-store" })
+    } catch {
+      setLoading(false)
+      setError("Koneksi terputus. Coba lagi.")
+      return
+    }
+    const data = await res.json().catch(() => ({}))
     setLoading(false)
-    if (!res.ok) { setError(data.error); return }
+    if (!res.ok) { setError(data.error || `Gagal memuat QR Code (${res.status}).`); return }
     setQrCode(data.qrCode)
     setSecret(data.secret)
     setStep("setup")

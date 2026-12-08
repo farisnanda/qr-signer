@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 import * as OTPAuth from "otpauth"
 import { decryptTwoFactorSecret } from "@/lib/db-security"
+import { TWO_FACTOR_BAD_CODE } from "@/lib/two-factor-setup"
 
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions)
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
 
   const delta = totp.validate({ token: code, window: 1 })
   if (delta === null) {
-    return NextResponse.json({ error: "Kode tidak valid" }, { status: 400 })
+    return NextResponse.json({ error: TWO_FACTOR_BAD_CODE }, { status: 400 })
   }
 
   // Aktifkan 2FA

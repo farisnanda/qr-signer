@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 
 export default function Setup2FAPage() {
   const [email, setEmailState] = useState("")
@@ -9,9 +9,13 @@ export default function Setup2FAPage() {
   const [code, setCode] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
-  const [step, setStep] = useState<"loading" | "scan" | "verify">("loading")
+  const [step, setStep] = useState<"loading" | "failed" | "scan" | "verify">("loading")
+
+  const started = useRef(false)
 
   useEffect(() => {
+    if (started.current) return // StrictMode menjalankan efek dua kali; cukup satu permintaan
+    started.current = true
     const pendingEmail = sessionStorage.getItem("2fa_pending_email")
     const pendingPassword = sessionStorage.getItem("2fa_pending_password")
     if (!pendingEmail || !pendingPassword) {
@@ -23,20 +27,38 @@ export default function Setup2FAPage() {
   }, [])
 
   async function generateQR(email: string, password: string) {
+    setStep("loading")
+    setError("")
     try {
       const res = await fetch("/qr-signer/api/2fa/setup-init", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       })
-      const data = await res.json()
-      if (!res.ok) { setError(data.error); return }
+      // Galat dari proxy (502/413/timeout) berupa HTML, bukan JSON.
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(data.error || `Gagal memuat QR Code (${res.status}).`)
+        setStep("failed")
+        return
+      }
       setQrCode(data.qrCode)
       setSecret(data.secret)
       setStep("scan")
     } catch {
-      setError("Gagal memuat QR Code")
+      setError("Koneksi terputus saat memuat QR Code.")
+      setStep("failed")
     }
+  }
+
+  function retry() {
+    const pendingEmail = sessionStorage.getItem("2fa_pending_email")
+    const pendingPassword = sessionStorage.getItem("2fa_pending_password")
+    if (!pendingEmail || !pendingPassword) {
+      window.location.href = "/qr-signer/login"
+      return
+    }
+    generateQR(pendingEmail, pendingPassword)
   }
 
   async function handleVerify(e: React.FormEvent) {
@@ -57,10 +79,10 @@ export default function Setup2FAPage() {
       body: JSON.stringify({ email, password, code }),
     })
 
-    const data = await res.json()
+    const data = await res.json().catch(() => ({}))
     setLoading(false)
 
-    if (!res.ok) { setError(data.error || "Kode tidak valid"); return }
+    if (!res.ok) { setError(data.error || `Gagal memverifikasi (${res.status}).`); return }
 
     sessionStorage.removeItem("2fa_pending_email")
     sessionStorage.removeItem("2fa_pending_password")
@@ -90,6 +112,21 @@ export default function Setup2FAPage() {
           {step === "loading" && (
             <div className="flex items-center justify-center py-8">
               <span className="h-6 w-6 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+            </div>
+          )}
+
+          {step === "failed" && (
+            <div className="space-y-4" role="alert">
+              <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">✗ {error}</div>
+              <button
+                onClick={retry}
+                className="w-full rounded-xl bg-white py-3 text-sm font-semibold text-slate-900 hover:bg-slate-100 transition"
+              >
+                Coba Lagi
+              </button>
+              <a href="/qr-signer/login" className="block text-center text-xs text-slate-500 hover:text-slate-300">
+                Kembali ke halaman login
+              </a>
             </div>
           )}
 
