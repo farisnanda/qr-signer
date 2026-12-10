@@ -1,0 +1,177 @@
+// Browser-only transports for sending ESC/POS bytes to a 58 mm thermal printer.
+// No top-level browser API access: safe to import in server/Next builds.
+
+export class NotaPrintError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NotaPrintError";
+  }
+}
+
+// Minimal local typings (no @types packages for Web Serial / Web Bluetooth).
+interface SerialPortLike {
+  open(options: { baudRate: number }): Promise<void>;
+  close(): Promise<void>;
+  writable: WritableStream<Uint8Array> | null;
+}
+interface SerialLike {
+  getPorts(): Promise<SerialPortLike[]>;
+  requestPort(): Promise<SerialPortLike>;
+}
+interface BluetoothCharacteristicLike {
+  properties: { write: boolean; writeWithoutResponse: boolean };
+  writeValue(value: BufferSource): Promise<void>;
+  writeValueWithoutResponse?(value: BufferSource): Promise<void>;
+}
+interface BluetoothServiceLike {
+  getCharacteristics(): Promise<BluetoothCharacteristicLike[]>;
+}
+interface BluetoothServerLike {
+  getPrimaryServices(): Promise<BluetoothServiceLike[]>;
+  disconnect(): void;
+}
+interface BluetoothDeviceLike {
+  gatt?: { connect(): Promise<BluetoothServerLike> };
+}
+interface BluetoothLike {
+  requestDevice(options: {
+    acceptAllDevices: boolean;
+    optionalServices: string[];
+  }): Promise<BluetoothDeviceLike>;
+}
+type NavigatorLike = { serial?: SerialLike; bluetooth?: BluetoothLike };
+
+const SERIAL_CHUNK = 512;
+const BLE_CHUNK = 100;
+const BLE_DELAY_MS = 20;
+const BLE_SERVICES = [
+  "000018f0-0000-1000-8000-00805f9b34fb",
+  "0000ff00-0000-1000-8000-00805f9b34fb",
+  "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+  "49535343-fe7d-4ae5-8fa9-9fafd205e455",
+];
+
+let cachedPort: SerialPortLike | null = null;
+
+function nav(): NavigatorLike {
+  return (typeof navigator === "undefined" ? {} : navigator) as NavigatorLike;
+}
+
+function toPrintError(e: unknown): NotaPrintError {
+  if (e instanceof NotaPrintError) return e;
+  const name = (e as { name?: string } | null)?.name;
+  const msg = e instanceof Error ? e.message : String(e);
+  if (name === "NotFoundError" || name === "AbortError") {
+    return new NotaPrintError("Pemilihan printer dibatalkan.");
+  }
+  if (name === "InvalidStateError" || name === "NetworkError") {
+    return new NotaPrintError("Port printer sedang dipakai aplikasi lain.");
+  }
+  return new NotaPrintError(`Gagal mengirim ke printer: ${msg}`);
+}
+
+export async function sendViaSerial(bytes: Uint8Array): Promise<void> {
+  const serial = nav().serial;
+  if (!serial) {
+    throw new NotaPrintError(
+      "Browser ini tidak mendukung Web Serial. Gunakan Chrome atau Edge.",
+    );
+  }
+  try {
+    if (!cachedPort) {
+      const granted = await serial.getPorts();
+      cachedPort = granted[0] ?? (await serial.requestPort());
+    }
+    const port = cachedPort;
+    await port.open({ baudRate: 9600 });
+    try {
+      const writable = port.writable;
+      if (!writable) throw new Error("Port tidak dapat ditulis.");
+      const writer = writable.getWriter();
+      try {
+        for (let i = 0; i < bytes.length; i += SERIAL_CHUNK) {
+          await writer.write(bytes.subarray(i, i + SERIAL_CHUNK));
+        }
+      } finally {
+        writer.releaseLock();
+      }
+    } finally {
+      await port.close().catch(() => undefined);
+    }
+  } catch (e) {
+    throw toPrintError(e);
+  }
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+export async function sendViaBluetooth(bytes: Uint8Array): Promise<void> {
+  const bluetooth = nav().bluetooth;
+  if (!bluetooth) {
+    throw new NotaPrintError(
+      "Browser ini tidak mendukung Web Bluetooth. Gunakan Chrome atau Edge.",
+    );
+  }
+  let server: BluetoothServerLike | null = null;
+  try {
+    const device = await bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: BLE_SERVICES,
+    });
+    if (!device.gatt) throw new Error("Perangkat tidak mendukung GATT.");
+    server = await device.gatt.connect();
+    let target: BluetoothCharacteristicLike | null = null;
+    for (const svc of await server.getPrimaryServices()) {
+      const found = (await svc.getCharacteristics()).find(
+        (c) => c.properties.write || c.properties.writeWithoutResponse,
+      );
+      if (found) {
+        target = found;
+        break;
+      }
+    }
+    if (!target) throw new Error("Karakteristik tulis tidak ditemukan.");
+    for (let i = 0; i < bytes.length; i += BLE_CHUNK) {
+      const chunk = bytes.slice(i, i + BLE_CHUNK);
+      if (target.writeValueWithoutResponse) {
+        await target.writeValueWithoutResponse(chunk);
+      } else {
+        await target.writeValue(chunk);
+      }
+      await sleep(BLE_DELAY_MS);
+    }
+  } catch (e) {
+    throw toPrintError(e);
+  } finally {
+    try {
+      server?.disconnect();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export function printViaBrowser(canvas: HTMLCanvasElement): void {
+  const win = window.open("", "_blank", "width=400,height=600");
+  if (!win) {
+    throw new NotaPrintError(
+      "Jendela cetak diblokir browser. Izinkan pop-up lalu coba lagi.",
+    );
+  }
+  const src = canvas.toDataURL("image/png");
+  win.document.write(
+    `<!doctype html><html><head><title>Nota</title><style>` +
+      `@page { size: 58mm auto; margin: 0 }` +
+      `html,body{margin:0;padding:0}` +
+      `img{display:block;width:58mm;image-rendering:pixelated}` +
+      `</style></head><body><img id="n" src="${src}"></body></html>`,
+  );
+  win.document.close();
+  const img = win.document.getElementById("n") as HTMLImageElement | null;
+  const go = () => {
+    win.focus();
+    win.print();
+  };
+  if (!img || img.complete) go();
+  else img.onload = go;
+}
