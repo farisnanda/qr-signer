@@ -9,7 +9,7 @@ import { buildEscPos } from "@/lib/nota/escpos"
 import { formatRupiah, notaTotal, parseAngka, type NotaItem } from "@/lib/nota/format"
 import { NOTA_MAX_ALAMAT, NOTA_MAX_FOOTER, NOTA_MAX_LOGO, NOTA_MAX_NAMA } from "@/lib/nota/pengaturan"
 import { forgetSerialPrinter, NotaPrintError, printViaBrowser, sendViaBluetooth, sendViaSerial } from "@/lib/nota/transport"
-import { drawNota, NOTA_WIDTH } from "@/components/nota/draw-nota"
+import { drawNota, nomorNota, NOTA_WIDTH, tanggalTeks } from "@/components/nota/draw-nota"
 
 type Pengaturan = { namaUsaha: string; alamat: string; footer: string; logo: string | null }
 type Row = { id: number; nama: string; harga: string; qty: string }
@@ -95,7 +95,8 @@ export function NotaBuilder({ initial }: { initial: Pengaturan }) {
   const [logo, setLogo] = useState<string | null>(initial.logo)
   const [loaded, setLoaded] = useState<{ src: string; img: HTMLImageElement } | null>(null)
   const [rows, setRows] = useState<Row[]>([{ id: 1, nama: "", harga: "", qty: "" }])
-  const [now, setNow] = useState<Date>(() => new Date())
+  const [tanggal, setTanggal] = useState("")
+  const [nomor, setNomor] = useState("")
   const [saving, setSaving] = useState(false)
   const [printing, setPrinting] = useState(false)
   const [saved, setSaved] = useState<Pengaturan>(initial)
@@ -103,10 +104,17 @@ export function NotaBuilder({ initial }: { initial: Pengaturan }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 30_000)
-    return () => clearInterval(t)
+  const isiOtomatis = useCallback(() => {
+    const d = new Date()
+    setTanggal(tanggalTeks(d))
+    setNomor(nomorNota(d))
   }, [])
+
+  // Nilai awal terisi otomatis (di klien, supaya tidak beda dengan HTML server); admin bebas mengubahnya.
+  useEffect(() => {
+    const t = setTimeout(isiOtomatis, 0)
+    return () => clearTimeout(t)
+  }, [isiOtomatis])
 
   useEffect(() => {
     if (!logo) return
@@ -134,9 +142,10 @@ export function NotaBuilder({ initial }: { initial: Pengaturan }) {
       logo: logoImg,
       logoSize: logoImg ? { width: logoImg.naturalWidth, height: logoImg.naturalHeight } : null,
       items: validItems,
-      tanggal: now,
+      tanggal,
+      nomor,
     })
-  }, [namaUsaha, alamat, footer, logoImg, validItems, now])
+  }, [namaUsaha, alamat, footer, logoImg, validItems, tanggal, nomor])
 
   const updateRow = (id: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)))
 
@@ -217,6 +226,20 @@ export function NotaBuilder({ initial }: { initial: Pengaturan }) {
           <div>
             <label htmlFor="nota-nama" className={labelCls}>Nama usaha</label>
             <input id="nota-nama" className={inputCls} value={namaUsaha} maxLength={NOTA_MAX_NAMA} onChange={(e) => setNamaUsaha(e.target.value)} />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="nota-tanggal" className={labelCls}>Tanggal</label>
+              <input id="nota-tanggal" className={inputCls} value={tanggal} maxLength={40} placeholder="mis. 10/12/2026 14:30" onChange={(e) => setTanggal(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="nota-nomor" className={labelCls}>Nomor nota</label>
+              <input id="nota-nomor" className={inputCls} value={nomor} maxLength={30} placeholder="mis. 001" onChange={(e) => setNomor(e.target.value)} />
+            </div>
+            <p className="text-xs text-slate-500 sm:col-span-2">
+              Boleh diubah bebas, atau dikosongkan untuk menyembunyikan barisnya.{" "}
+              <button type="button" className="font-medium text-blue-700 underline" onClick={isiOtomatis}>Isi otomatis</button>
+            </p>
           </div>
           <div>
             <label htmlFor="nota-alamat" className={labelCls}>Alamat / telepon</label>

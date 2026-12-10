@@ -21,7 +21,9 @@ export type NotaModel = {
   logo: CanvasImageSource | null
   logoSize: { width: number; height: number } | null
   items: NotaItem[] // hanya baris valid
-  tanggal: Date
+  /** Teks bebas (diketik admin); kosong = baris dilewati. */
+  tanggal: string
+  nomor: string
 }
 
 export function nomorNota(d: Date): string {
@@ -29,7 +31,7 @@ export function nomorNota(d: Date): string {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`
 }
 
-function tanggalTeks(d: Date): string {
+export function tanggalTeks(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0")
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
@@ -62,8 +64,8 @@ export function drawNota(canvas: HTMLCanvasElement, model: NotaModel): number {
   if (model.namaUsaha.trim()) for (const l of wrapText(model.namaUsaha, cols)) { push(l, "center", true); next() }
   if (model.alamat.trim()) for (const l of wrapLines(model.alamat, cols)) { push(l, "center"); next() }
   push(rule, "left"); next()
-  push(tanggalTeks(model.tanggal), "left"); next()
-  push(`No: ${nomorNota(model.tanggal)}`, "left"); next()
+  if (model.tanggal.trim()) { push(model.tanggal.trim(), "left"); next() }
+  if (model.nomor.trim()) { push(`No: ${model.nomor.trim()}`, "left"); next() }
   push(rule, "left"); next()
   let total = 0
   for (const it of model.items) {
