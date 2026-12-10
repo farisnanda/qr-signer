@@ -31,12 +31,12 @@ test("logo prefix and size", () => {
   assert.equal(parsePengaturan({ ...base, logo: PNG + "A".repeat(150001 - PNG.length) }).ok, false)
 })
 
-test("logo null clears; missing logo clears", () => {
+test("logo null clears; missing logo rejected", () => {
   const r = parsePengaturan({ ...base, logo: null })
   assert.ok(r.ok && r.value.logo === null)
   const { logo: _l, ...noLogo } = base
   const r2 = parsePengaturan(noLogo)
-  assert.ok(r2.ok && r2.value.logo === null)
+  assert.deepEqual(r2, { ok: false, error: "Logo wajib diisi (null untuk hapus)" })
 })
 
 test("non-string fields and bad body rejected", () => {
@@ -47,4 +47,10 @@ test("non-string fields and bad body rejected", () => {
   assert.equal(parsePengaturan(null).ok, false)
   assert.equal(parsePengaturan("x").ok, false)
   assert.equal(parsePengaturan([]).ok, false)
+})
+
+test("logo payload must be base64", () => {
+  assert.equal(parsePengaturan({ ...base, logo: PNG }).ok, false)
+  assert.equal(parsePengaturan({ ...base, logo: PNG + "not base64!" }).ok, false)
+  assert.equal(parsePengaturan({ ...base, logo: PNG + "iVBORw0KGgo=" }).ok, true)
 })

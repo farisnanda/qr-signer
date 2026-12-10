@@ -28,10 +28,12 @@ export function parsePengaturan(body: unknown): PengaturanResult {
   if (!footer.ok) return footer
 
   let logo: string | null = null
-  if (b.logo !== null && b.logo !== undefined) {
+  if (b.logo === undefined) return { ok: false, error: "Logo wajib diisi (null untuk hapus)" }
+  if (b.logo !== null) {
     if (typeof b.logo !== "string") return { ok: false, error: "Logo harus berupa teks" }
     if (!b.logo.startsWith(NOTA_LOGO_PREFIX)) return { ok: false, error: "Logo harus PNG (data URL base64)" }
     if (b.logo.length > NOTA_MAX_LOGO) return { ok: false, error: "Logo terlalu besar" }
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b.logo.slice(NOTA_LOGO_PREFIX.length))) return { ok: false, error: "Logo bukan base64 yang valid" }
     logo = b.logo
   }
   return { ok: true, value: { namaUsaha: nama.value, alamat: alamat.value, footer: footer.value, logo } }
