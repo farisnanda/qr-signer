@@ -5,7 +5,9 @@ export function rgbaToBitmap(
   rgba: Uint8ClampedArray,
   width: number,
   height: number,
+  opts?: { dither?: boolean },
 ): Bitmap {
+  const dither = opts?.dither ?? true;
   const lum = new Float32Array(width * height);
   for (let i = 0; i < width * height; i++) {
     const a = rgba[i * 4 + 3] / 255;
@@ -21,6 +23,7 @@ export function rgbaToBitmap(
       const old = lum[i];
       const next = old < 128 ? 0 : 255;
       data[i] = next === 0 ? 1 : 0;
+      if (!dither) continue;
       const err = old - next;
       if (x + 1 < width) lum[i + 1] += (err * 7) / 16;
       if (y + 1 < height) {

@@ -3,6 +3,14 @@ import { formatRupiah, lineTotal, wrapText, type NotaItem } from "@/lib/nota/for
 export const NOTA_WIDTH = 384
 const FONT = "22px monospace"
 const FONT_BOLD = "bold 22px monospace"
+const LOGO_MAX_H = 160
+const qtyNf = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 })
+
+/** Pecah per baris baru, lalu bungkus tiap baris. */
+function wrapLines(text: string, cols: number): string[] {
+  return text.split(/\r?\n/).flatMap((l) => (l.trim() ? wrapText(l, cols) : []))
+}
+
 const LINE_H = 28
 const PAD = 8
 
@@ -42,10 +50,17 @@ export function drawNota(canvas: HTMLCanvasElement, model: NotaModel): number {
   const push = (text: string, x: Op["x"], bold = false) => ops.push({ text, x, bold, row })
   const next = () => row++
 
-  const logoH = model.logo && model.logoSize ? model.logoSize.height + 10 : 0
+  let logoW = 0
+  let logoHt = 0
+  if (model.logo && model.logoSize && model.logoSize.width > 0 && model.logoSize.height > 0) {
+    const sc = Math.min(1, NOTA_WIDTH / model.logoSize.width, LOGO_MAX_H / model.logoSize.height)
+    logoW = Math.round(model.logoSize.width * sc)
+    logoHt = Math.round(model.logoSize.height * sc)
+  }
+  const logoH = logoHt ? logoHt + 10 : 0
 
   if (model.namaUsaha.trim()) for (const l of wrapText(model.namaUsaha, cols)) { push(l, "center", true); next() }
-  if (model.alamat.trim()) for (const l of wrapText(model.alamat, cols)) { push(l, "center"); next() }
+  if (model.alamat.trim()) for (const l of wrapLines(model.alamat, cols)) { push(l, "center"); next() }
   push(rule, "left"); next()
   push(tanggalTeks(model.tanggal), "left"); next()
   push(`No: ${nomorNota(model.tanggal)}`, "left"); next()
@@ -55,7 +70,7 @@ export function drawNota(canvas: HTMLCanvasElement, model: NotaModel): number {
     const lt = lineTotal(it)
     total += lt
     for (const l of wrapText(it.nama, cols)) { push(l, "left"); next() }
-    push(`${formatRupiah(it.qty)} x ${formatRupiah(it.harga)}`, "left")
+    push(`${qtyNf.format(it.qty)} x ${formatRupiah(it.harga)}`, "left")
     push(formatRupiah(lt), "right")
     next()
   }
@@ -65,7 +80,7 @@ export function drawNota(canvas: HTMLCanvasElement, model: NotaModel): number {
   next()
   if (model.footer.trim()) {
     next()
-    for (const l of wrapText(model.footer, cols)) { push(l, "center"); next() }
+    for (const l of wrapLines(model.footer, cols)) { push(l, "center"); next() }
   }
 
   const height = PAD + logoH + row * LINE_H + PAD + 8
@@ -76,9 +91,8 @@ export function drawNota(canvas: HTMLCanvasElement, model: NotaModel): number {
   ctx.fillStyle = "#000"
   ctx.textBaseline = "top"
 
-  if (model.logo && model.logoSize) {
-    const { width, height: h } = model.logoSize
-    ctx.drawImage(model.logo, Math.round((NOTA_WIDTH - width) / 2), PAD, width, h)
+  if (model.logo && logoHt) {
+    ctx.drawImage(model.logo, Math.round((NOTA_WIDTH - logoW) / 2), PAD, logoW, logoHt)
   }
   for (const op of ops) {
     ctx.font = op.bold ? FONT_BOLD : FONT

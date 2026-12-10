@@ -12,6 +12,7 @@ export class NotaPrintError extends Error {
 interface SerialPortLike {
   open(options: { baudRate: number }): Promise<void>;
   close(): Promise<void>;
+  forget?(): Promise<void>;
   writable: WritableStream<Uint8Array> | null;
 }
 interface SerialLike {
@@ -59,19 +60,23 @@ function nav(): NavigatorLike {
 }
 
 const CANCELLED = "Pemilihan printer dibatalkan.";
+const CANCELLED_BLE = "Pemilihan printer dibatalkan atau Bluetooth tidak aktif.";
+const SERIAL_TIMEOUT_MS = 10_000;
+const SERIAL_TIMEOUT_MSG =
+  "Printer tidak merespons. Coba pilih port COM lain (klik 'Pilih printer lain').";
 
 function errName(e: unknown): string | undefined {
   return (e as { name?: string } | null)?.name;
 }
 
 // Wrap a device/port picker: NotFoundError/AbortError there means user cancelled.
-async function pick<T>(fn: () => Promise<T>): Promise<T> {
+async function pick<T>(fn: () => Promise<T>, msg = CANCELLED): Promise<T> {
   try {
     return await fn();
   } catch (e) {
     const n = errName(e);
     if (n === "NotFoundError" || n === "AbortError") {
-      throw new NotaPrintError(CANCELLED);
+      throw new NotaPrintError(msg);
     }
     throw e;
   }
@@ -88,9 +93,7 @@ function toPrintError(e: unknown, kind: "serial" | "ble"): NotaPrintError {
     return new NotaPrintError(`Gagal mengirim ke printer: ${msg}`);
   }
   if (name === "NotFoundError") {
-    return new NotaPrintError(
-      "Printer tidak ditemukan layanan cetak yang cocok.",
-    );
+    return new NotaPrintError("Layanan cetak printer tidak ditemukan.");
   }
   if (name === "NetworkError" || name === "InvalidStateError") {
     return new NotaPrintError("Gagal terhubung ke printer Bluetooth.");
@@ -111,24 +114,64 @@ export async function sendViaSerial(bytes: Uint8Array): Promise<void> {
       cachedPort = granted[0] ?? (await pick(() => serial.requestPort()));
     }
     const port = cachedPort;
-    await port.open({ baudRate: 9600 });
-    try {
-      const writable = port.writable;
-      if (!writable) throw new Error("Port tidak dapat ditulis.");
-      const writer = writable.getWriter();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new NotaPrintError(SERIAL_TIMEOUT_MSG)),
+        SERIAL_TIMEOUT_MS,
+      );
+    });
+    const work = (async () => {
+      await port.open({ baudRate: 9600 });
       try {
-        for (let i = 0; i < bytes.length; i += SERIAL_CHUNK) {
-          await writer.write(bytes.subarray(i, i + SERIAL_CHUNK));
+        const writable = port.writable;
+        if (!writable) throw new Error("Port tidak dapat ditulis.");
+        const writer = writable.getWriter();
+        try {
+          for (let i = 0; i < bytes.length; i += SERIAL_CHUNK) {
+            await writer.write(bytes.subarray(i, i + SERIAL_CHUNK));
+          }
+          await writer.close(); // kuras buffer sebelum port ditutup
+        } catch (e) {
+          try {
+            writer.releaseLock();
+          } catch {
+            // ignore
+          }
+          throw e;
         }
       } finally {
-        writer.releaseLock();
+        await port.close().catch(() => undefined);
       }
+    })();
+    work.catch(() => undefined); // hindari unhandled rejection bila kalah balapan
+    try {
+      await Promise.race([work, timeout]);
     } finally {
-      await port.close().catch(() => undefined);
+      clearTimeout(timer);
     }
   } catch (e) {
     cachedPort = null;
     throw toPrintError(e, "serial");
+  }
+}
+
+/** Lupakan port serial yang sudah diizinkan agar pemilih port muncul lagi. */
+export async function forgetSerialPrinter(): Promise<void> {
+  const ports = new Set<SerialPortLike>();
+  if (cachedPort) ports.add(cachedPort);
+  try {
+    for (const p of (await nav().serial?.getPorts()) ?? []) ports.add(p);
+  } catch {
+    // ignore
+  }
+  cachedPort = null;
+  for (const p of ports) {
+    try {
+      await p.forget?.();
+    } catch {
+      // ignore
+    }
   }
 }
 
@@ -143,11 +186,13 @@ export async function sendViaBluetooth(bytes: Uint8Array): Promise<void> {
   }
   let server: BluetoothServerLike | null = null;
   try {
-    const device = await pick(() =>
-      bluetooth.requestDevice({
-        acceptAllDevices: true,
-        optionalServices: BLE_SERVICES,
-      }),
+    const device = await pick(
+      () =>
+        bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: BLE_SERVICES,
+        }),
+      CANCELLED_BLE,
     );
     if (!device.gatt) throw new Error("Perangkat tidak mendukung GATT.");
     server = await device.gatt.connect();
@@ -196,9 +241,9 @@ export function printViaBrowser(canvas: HTMLCanvasElement): void {
   const src = canvas.toDataURL("image/png");
   win.document.write(
     `<!doctype html><html><head><title>Nota</title><style>` +
-      `@page { size: 58mm auto; margin: 0 }` +
+      `@page { margin: 0 }` +
       `html,body{margin:0;padding:0}` +
-      `img{display:block;width:58mm;image-rendering:pixelated}` +
+      `img{display:block;width:48mm;image-rendering:pixelated}` +
       `</style></head><body><img id="n" src="${src}"></body></html>`,
   );
   win.document.close();
