@@ -44,6 +44,7 @@ type NavigatorLike = { serial?: SerialLike; bluetooth?: BluetoothLike };
 const SERIAL_CHUNK = 512;
 const BLE_CHUNK = 100;
 const BLE_DELAY_MS = 20;
+const BLE_DISCONNECT_DELAY_MS = 300;
 const BLE_SERVICES = [
   "000018f0-0000-1000-8000-00805f9b34fb",
   "0000ff00-0000-1000-8000-00805f9b34fb",
@@ -57,15 +58,42 @@ function nav(): NavigatorLike {
   return (typeof navigator === "undefined" ? {} : navigator) as NavigatorLike;
 }
 
-function toPrintError(e: unknown): NotaPrintError {
-  if (e instanceof NotaPrintError) return e;
-  const name = (e as { name?: string } | null)?.name;
-  const msg = e instanceof Error ? e.message : String(e);
-  if (name === "NotFoundError" || name === "AbortError") {
-    return new NotaPrintError("Pemilihan printer dibatalkan.");
+const CANCELLED = "Pemilihan printer dibatalkan.";
+
+function errName(e: unknown): string | undefined {
+  return (e as { name?: string } | null)?.name;
+}
+
+// Wrap a device/port picker: NotFoundError/AbortError there means user cancelled.
+async function pick<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    const n = errName(e);
+    if (n === "NotFoundError" || n === "AbortError") {
+      throw new NotaPrintError(CANCELLED);
+    }
+    throw e;
   }
-  if (name === "InvalidStateError" || name === "NetworkError") {
-    return new NotaPrintError("Port printer sedang dipakai aplikasi lain.");
+}
+
+function toPrintError(e: unknown, kind: "serial" | "ble"): NotaPrintError {
+  if (e instanceof NotaPrintError) return e;
+  const name = errName(e);
+  const msg = e instanceof Error ? e.message : String(e);
+  if (kind === "serial") {
+    if (name === "InvalidStateError" || name === "NetworkError") {
+      return new NotaPrintError("Port printer sedang dipakai aplikasi lain.");
+    }
+    return new NotaPrintError(`Gagal mengirim ke printer: ${msg}`);
+  }
+  if (name === "NotFoundError") {
+    return new NotaPrintError(
+      "Printer tidak ditemukan layanan cetak yang cocok.",
+    );
+  }
+  if (name === "NetworkError" || name === "InvalidStateError") {
+    return new NotaPrintError("Gagal terhubung ke printer Bluetooth.");
   }
   return new NotaPrintError(`Gagal mengirim ke printer: ${msg}`);
 }
@@ -80,7 +108,7 @@ export async function sendViaSerial(bytes: Uint8Array): Promise<void> {
   try {
     if (!cachedPort) {
       const granted = await serial.getPorts();
-      cachedPort = granted[0] ?? (await serial.requestPort());
+      cachedPort = granted[0] ?? (await pick(() => serial.requestPort()));
     }
     const port = cachedPort;
     await port.open({ baudRate: 9600 });
@@ -99,7 +127,8 @@ export async function sendViaSerial(bytes: Uint8Array): Promise<void> {
       await port.close().catch(() => undefined);
     }
   } catch (e) {
-    throw toPrintError(e);
+    cachedPort = null;
+    throw toPrintError(e, "serial");
   }
 }
 
@@ -114,10 +143,12 @@ export async function sendViaBluetooth(bytes: Uint8Array): Promise<void> {
   }
   let server: BluetoothServerLike | null = null;
   try {
-    const device = await bluetooth.requestDevice({
-      acceptAllDevices: true,
-      optionalServices: BLE_SERVICES,
-    });
+    const device = await pick(() =>
+      bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: BLE_SERVICES,
+      }),
+    );
     if (!device.gatt) throw new Error("Perangkat tidak mendukung GATT.");
     server = await device.gatt.connect();
     let target: BluetoothCharacteristicLike | null = null;
@@ -133,7 +164,10 @@ export async function sendViaBluetooth(bytes: Uint8Array): Promise<void> {
     if (!target) throw new Error("Karakteristik tulis tidak ditemukan.");
     for (let i = 0; i < bytes.length; i += BLE_CHUNK) {
       const chunk = bytes.slice(i, i + BLE_CHUNK);
-      if (target.writeValueWithoutResponse) {
+      if (
+        target.properties.writeWithoutResponse &&
+        target.writeValueWithoutResponse
+      ) {
         await target.writeValueWithoutResponse(chunk);
       } else {
         await target.writeValue(chunk);
@@ -141,9 +175,10 @@ export async function sendViaBluetooth(bytes: Uint8Array): Promise<void> {
       await sleep(BLE_DELAY_MS);
     }
   } catch (e) {
-    throw toPrintError(e);
+    throw toPrintError(e, "ble");
   } finally {
     try {
+      if (server) await sleep(BLE_DISCONNECT_DELAY_MS);
       server?.disconnect();
     } catch {
       // ignore
