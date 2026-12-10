@@ -41,3 +41,11 @@ export function wrapText(text: string, maxChars: number): string[] {
   if (cur) lines.push(cur);
   return lines.length ? lines : [""];
 }
+
+/** Format Indonesia: "." pemisah ribuan, "," desimal; spasi dan awalan "Rp" diabaikan. Tidak valid -> 0. */
+export function parseAngka(s: string): number {
+  const t = s.trim().replace(/^rp\.?/i, "").replace(/\s+/g, "");
+  if (!/^-?[\d.]*(,\d*)?$/.test(t)) return 0;
+  const n = Number(t.replace(/\./g, "").replace(",", "."));
+  return Number.isFinite(n) ? n : 0;
+}

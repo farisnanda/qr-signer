@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { Toaster } from "@/components/ui/sonner"
 import { rgbaToBitmap } from "@/lib/nota/dither"
 import { buildEscPos } from "@/lib/nota/escpos"
-import { formatRupiah, notaTotal, type NotaItem } from "@/lib/nota/format"
+import { formatRupiah, notaTotal, parseAngka, type NotaItem } from "@/lib/nota/format"
 import { NOTA_MAX_ALAMAT, NOTA_MAX_FOOTER, NOTA_MAX_LOGO, NOTA_MAX_NAMA } from "@/lib/nota/pengaturan"
 import { NotaPrintError, printViaBrowser, sendViaBluetooth, sendViaSerial } from "@/lib/nota/transport"
 import { drawNota, NOTA_WIDTH } from "@/components/nota/draw-nota"
@@ -18,13 +18,8 @@ const LOGO_MAX_W = NOTA_WIDTH
 const LOGO_MAX_H = 160
 const API = "/qr-signer/api/admin/nota/pengaturan"
 
-function toNumber(s: string): number {
-  const n = Number(s.replace(/[^\d.]/g, ""))
-  return Number.isFinite(n) ? n : 0
-}
-
 function toItem(r: Row): NotaItem {
-  return { nama: r.nama.trim(), harga: toNumber(r.harga), qty: toNumber(r.qty) }
+  return { nama: r.nama.trim(), harga: parseAngka(r.harga), qty: parseAngka(r.qty) }
 }
 
 /** Baris valid: nama terisi, qty > 0, harga > 0. */
@@ -199,6 +194,7 @@ export function NotaBuilder({ initial }: { initial: Pengaturan }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_auto]">
+      {/* Hapus jika Toaster global sudah dipasang di layout. */}
       <Toaster />
       <div className="space-y-6">
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

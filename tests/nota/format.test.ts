@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatRupiah, lineTotal, notaTotal, wrapText } from "../../lib/nota/format.ts";
+import { parseAngka, formatRupiah, lineTotal, notaTotal, wrapText } from "../../lib/nota/format.ts";
 
 test("formatRupiah groups thousands with dots", () => {
   assert.equal(formatRupiah(1050000), "1.050.000");
@@ -64,4 +64,15 @@ test("wrapText terminates on bad maxChars", () => {
 test("wrapText empty returns single empty line", () => {
   assert.deepEqual(wrapText("", 12), [""]);
   assert.deepEqual(wrapText("   ", 12), [""]);
+});
+
+test("parseAngka reads Indonesian number format", () => {
+  assert.equal(parseAngka("35.000"), 35000);
+  assert.equal(parseAngka("1.050.000"), 1050000);
+  assert.equal(parseAngka("1,5"), 1.5);
+  assert.equal(parseAngka("Rp 35.000"), 35000);
+  assert.equal(parseAngka("30"), 30);
+  assert.equal(parseAngka(""), 0);
+  assert.equal(parseAngka("abc"), 0);
+  assert.equal(parseAngka("-5"), -5);
 });
