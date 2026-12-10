@@ -264,3 +264,16 @@ model KorpriFoto {
   @@index([wilayah, kegiatan])
   @@index([menunggu])
 }
+
+/// Pengaturan nota thermal (admin): identitas usaha di kop nota, footer, dan
+/// logo opsional. Satu baris saja (id "singleton"). logo = data URL PNG
+/// (maks 150.000 karakter, sudah di-dither di klien); null = tanpa logo.
+model NotaPengaturan {
+  id        String   @id @default("singleton")
+  namaUsaha String   @default("")
+  alamat    String   @default("")
+  footer    String   @default("Terima kasih")
+  logo      String?
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
