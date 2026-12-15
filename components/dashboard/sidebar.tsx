@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useSession } from "next-auth/react"
-import { LayoutDashboard, PenSquare, Users, Shield, History, Upload, FileText, UserCheck, KeyRound, FileEdit, Wrench, FileType, ClipboardCheck, Tv, Flag, Receipt, type LucideIcon } from "lucide-react"
+import { LayoutDashboard, PenSquare, Users, Shield, History, Upload, FileText, UserCheck, KeyRound, FileEdit, Wrench, FileType, ClipboardCheck, Tv, Flag, Receipt, FileX2, type LucideIcon } from "lucide-react"
 
 type Props = { serverSession?: any }
 
@@ -33,7 +33,7 @@ export function Sidebar({ serverSession }: Props) {
     { href: "/admin/bulk-sign", label: "Bulk Sign", icon: Upload, show: isSekretariat, match: (p) => p.startsWith("/admin/bulk-sign") && !p.startsWith("/admin/bulk-sign-sk") },
     { href: "/admin/bulk-sign-sk", label: "Bulk Sign SK", icon: PenSquare, show: isSekretariat },
     { href: "/admin/bulk-sign-spmt", label: "SPMT PPPK", icon: ClipboardCheck, show: isSekretariat },
-    { href: "/admin/berita-acara-sumpah", label: "Berita Acara Sumpah", icon: FileText, show: true },
+    { href: "/admin/berita-acara-sumpah", label: "Berita Acara Sumpah", icon: FileText, show: role !== "ADMIN_PEMBERHENTIAN" },
     { href: "/admin/peserta", label: "Peserta", icon: UserCheck, show: isSekretariat },
     { href: "/admin/sesi", label: "Sesi & PIN", icon: KeyRound, show: isSekretariat },
     { href: "/admin/koreksi", label: "Koreksi Data", icon: FileEdit, show: isSekretariat },
@@ -42,6 +42,7 @@ export function Sidebar({ serverSession }: Props) {
     { href: "/admin/settings/maintenance", label: "Maintenance", icon: Wrench, show: role === "SUPERADMIN" || role === "ADMIN" },
     { href: "/admin/settings/sumpah-template", label: "Template BA Sumpah", icon: FileType, show: role === "SUPERADMIN" || role === "ADMIN" },
     { href: "/admin/tv", label: "IPTV", icon: Tv, show: role === "SUPERADMIN" || role === "ADMIN" },
+    { href: "/admin/pemberhentian", label: "Cetak SK Pemberhentian", icon: FileX2, show: role === "SUPERADMIN" || role === "ADMIN" || role === "ADMIN_PEMBERHENTIAN" },
     { href: "/admin/nota", label: "Nota", icon: Receipt, show: role === "SUPERADMIN" || role === "ADMIN" },
     { href: "/admin/landing-korpri", label: "HUT KORPRI", icon: Flag, show: role === "SUPERADMIN" || role === "ADMIN" },
   ]

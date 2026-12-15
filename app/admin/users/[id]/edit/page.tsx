@@ -134,6 +134,7 @@ export default function EditUserPage() {
             >
               <option value="BIDANG">Bidang</option>
               <option value="KABAN">Kaban</option>
+              <option value="ADMIN_PEMBERHENTIAN">Admin Pemberhentian</option>
               <option value="SUPERADMIN">Super Admin</option>
             </select>
           </div>
