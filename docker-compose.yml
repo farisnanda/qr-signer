@@ -1,4 +1,4 @@
-version: '3.8'
+﻿version: '3.8'
 
 services:
   signer:
@@ -11,23 +11,79 @@ services:
       - NEXTAUTH_SECRET=c456f6a85b7765b23a44a49a070b85b613bea62cf501f3b58eee750c979cdfc0
       - NEXTAUTH_URL=https://apps.bkd.jatimprov.go.id/qr-signer
       - GOTENBERG_URL=http://gotenberg-signer:3000
+      # Pool beberapa instance Gotenberg biar convert DOCX->PDF beneran paralel
+      # (satu Gotenberg cuma punya 1 engine LibreOffice, convert-nya antre kalau cuma 1).
+      - GOTENBERG_URLS=http://gotenberg-signer:3000,http://gotenberg-signer-2:3000,http://gotenberg-signer-3:3000,http://gotenberg-signer-4:3000,http://gotenberg-signer-5:3000,http://gotenberg-signer-6:3000,http://gotenberg-signer-7:3000,http://gotenberg-signer-8:3000,http://gotenberg-signer-9:3000,http://gotenberg-signer-10:3000,http://gotenberg-signer-11:3000,http://gotenberg-signer-12:3000,http://gotenberg-signer-13:3000,http://gotenberg-signer-14:3000,http://gotenberg-signer-15:3000,http://gotenberg-signer-16:3000
+      - UV_THREADPOOL_SIZE=32
       # Base URL BSrE Esign Client Service (akses via IP VPS yang di-whitelist).
       # Ini environment DEV; ganti ke URL produksi saat go-live.
       # Kredensial username/password TIDAK di sini (transien saat TTE).
       - BSRE_BASE_URL=https://esign-dev.jatimprov.go.id
       # Minio Object Storage (S3-compatible) untuk menyimpan SK hasil.
       # PENTING: MINIO_ACCESS_KEY & MINIO_SECRET_KEY harus diset via .env file terpisah
-      # atau docker secrets, JANGAN di-commit. Format: siasn.bdk.jatimprov.go.id:9000
-      - MINIO_ENDPOINT=siasn.bdk.jatimprov.go.id
+      # atau docker secrets, JANGAN di-commit. Format: siasn.bkd.jatimprov.go.id:9000
+      - MINIO_ENDPOINT=siasn.bkd.jatimprov.go.id
       - MINIO_PORT=9000
       - MINIO_BUCKET=qr-signer-sk
       # MINIO_ACCESS_KEY=<user>  (set via docker run -e atau .env)
       # MINIO_SECRET_KEY=<pass>  (set via docker run -e atau .env)
+      # OnlyOffice - editor Word template BA Sumpah langsung di app.
+      # ONLYOFFICE_JWT_SECRET wajib SAMA PERSIS dengan JWT_SECRET di service
+      # onlyoffice-signer di bawah (shared secret dua arah).
+      - ONLYOFFICE_JWT_SECRET=${ONLYOFFICE_JWT_SECRET}
+      # URL internal container-ke-container (nama service Docker), dipakai
+      # OnlyOffice buat callback simpan balik ke app ini. JANGAN diisi URL publik.
+      - ONLYOFFICE_CALLBACK_APP_URL=http://qr-signer:3000/qr-signer
+      # URL publik (via reverse proxy host, LIHAT CATATAN SETUP di bawah) -
+      # dipakai browser admin buat load script editor OnlyOffice.
+      - ONLYOFFICE_PUBLIC_URL=https://bkd.jatimprov.go.id/onlyoffice
     volumes:
       - signer-uploads:/app/private/uploads
+      # Video IPTV (/tv) disimpan di disk server, bukan Minio. Volume ini menjaga
+      # file tetap ada saat container dibuat ulang (docker compose up --build).
+      - signer-tv:/app/private/tv
+      - signer-korpri:/app/private/korpri
     depends_on:
       - signer-db
       - gotenberg-signer
+      - gotenberg-signer-2
+      - gotenberg-signer-3
+      - gotenberg-signer-4
+      - gotenberg-signer-5
+      - gotenberg-signer-6
+      - gotenberg-signer-7
+      - gotenberg-signer-8
+      - gotenberg-signer-9
+      - gotenberg-signer-10
+      - gotenberg-signer-11
+      - gotenberg-signer-12
+      - gotenberg-signer-13
+      - gotenberg-signer-14
+      - gotenberg-signer-15
+      - gotenberg-signer-16
+      - onlyoffice-signer
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  onlyoffice-signer:
+    image: onlyoffice/documentserver:latest
+    container_name: onlyoffice-signer
+    environment:
+      - JWT_ENABLED=true
+      - JWT_SECRET=${ONLYOFFICE_JWT_SECRET}
+      - JWT_HEADER=Authorization
+      - JWT_IN_BODY=true
+    # Port host 8082 cuma buat akses langsung/testing. Produksi WAJIB lewat
+    # reverse proxy host (nginx) di path /onlyoffice/ -> localhost:8082,
+    # biar browser admin bisa load lewat domain HTTPS yang sama (hindari
+    # mixed-content & CORS). Ini di LUAR repo ini, setup manual di server.
+    ports:
+      - "8082:80"
+    volumes:
+      - onlyoffice-data:/var/www/onlyoffice/Data
+      - onlyoffice-log:/var/log/onlyoffice
+      - onlyoffice-cache:/var/lib/onlyoffice/documentserver/App_Data/cache/files
     networks:
       - network-sharing
     restart: unless-stopped
@@ -56,6 +112,141 @@ services:
       - network-sharing
     restart: unless-stopped
 
+  gotenberg-signer-2:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-2
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  gotenberg-signer-3:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-3
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  gotenberg-signer-4:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-4
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  gotenberg-signer-5:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-5
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  gotenberg-signer-6:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-6
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  gotenberg-signer-7:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-7
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  gotenberg-signer-8:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-8
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  gotenberg-signer-9:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-9
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  gotenberg-signer-10:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-10
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  gotenberg-signer-11:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-11
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  gotenberg-signer-12:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-12
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  gotenberg-signer-13:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-13
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  gotenberg-signer-14:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-14
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  gotenberg-signer-15:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-15
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
+  gotenberg-signer-16:
+    build:
+      context: .
+      dockerfile: Dockerfile.gotenberg
+    container_name: gotenberg-signer-16
+    networks:
+      - network-sharing
+    restart: unless-stopped
+
 networks:
   network-sharing:
     external: true
@@ -63,3 +254,8 @@ networks:
 volumes:
   signer-db-data:
   signer-uploads:
+  signer-tv:
+  signer-korpri:
+  onlyoffice-data:
+  onlyoffice-log:
+  onlyoffice-cache:

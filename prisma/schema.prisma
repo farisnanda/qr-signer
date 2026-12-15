@@ -23,41 +23,52 @@ model User {
 /// Perangkat Daerah/Agama), lalu peserta aktivasi sendiri: isi email+password,
 /// verifikasi lewat email. emailVerified = gerbang boleh login.
 model Peserta {
-  id              String    @id @default(cuid())
-  nip             String    @unique
-  nama            String
-  pangkat         String
-  perangkatDaerah String
-  agama           String
-  email           String?   @unique
-  password        String?
-  emailVerified   Boolean   @default(false)
-  verifyToken     String?   @unique
-  verifyExpires   DateTime?
-  resetToken      String?   @unique
-  resetExpires    DateTime?
-  signatureKey    String? // object Minio TTD (Fase 2)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  koreksi         KoreksiData[]
+  id                     String        @id @default(cuid())
+  nip                    String        @unique
+  nama                   String
+  pangkat                String
+  perangkatDaerah        String
+  agama                  String
+  email                  String?       @unique
+  password               String?
+  emailVerified          Boolean       @default(false)
+  verifyToken            String?       @unique
+  verifyExpires          DateTime?
+  resetToken             String?       @unique
+  resetExpires           DateTime?
+  activationSentAt       DateTime?
+  activationWindowStart  DateTime?
+  activationRequestCount Int           @default(0)
+  signatureKey           String? // object Minio TTD (Fase 2)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+  koreksi                KoreksiData[]
+
+  @@index([emailVerified, createdAt])
+  @@index([perangkatDaerah])
+  @@index([createdAt])
+  @@index([activationWindowStart])
 }
 
 /// Permintaan koreksi data peserta (nama/gelar, agama, pangkat, perangkat
 /// daerah). Peserta ajukan -> admin memutuskan (terima/tolak) -> peserta
 /// diberi tahu via email. Diterima = field terkait di Peserta diperbarui.
 model KoreksiData {
-  id            String    @id @default(cuid())
-  pesertaNip    String
-  peserta       Peserta   @relation(fields: [pesertaNip], references: [nip], onDelete: Cascade)
-  field         String // "nama" | "agama" | "pangkat" | "perangkatDaerah"
-  nilaiLama     String
-  nilaiDiminta  String
-  alasan        String?
-  status        String    @default("pending") // pending | approved | rejected
-  catatanAdmin  String?
-  diprosesOleh  String?
-  diprosesAt    DateTime?
-  createdAt     DateTime  @default(now())
+  id           String    @id @default(cuid())
+  pesertaNip   String
+  peserta      Peserta   @relation(fields: [pesertaNip], references: [nip], onDelete: Cascade)
+  field        String // "nama" | "agama" | "pangkat" | "perangkatDaerah"
+  nilaiLama    String
+  nilaiDiminta String
+  alasan       String?
+  status       String    @default("pending") // pending | approved | rejected
+  catatanAdmin String?
+  diprosesOleh String?
+  diprosesAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([pesertaNip, createdAt])
 }
 
 /// Sesi pengambilan sumpah dgn PIN. Panitia buat sesi + PIN, dibagikan ke
@@ -66,10 +77,15 @@ model Sesi {
   id        String      @id @default(cuid())
   nama      String
   pin       String
+  pinHash   String?     @unique
   aktif     Boolean     @default(true)
   createdBy String
   createdAt DateTime    @default(now())
   kehadiran Kehadiran[]
+
+  @@index([aktif, createdAt])
+  @@index([pin, aktif])
+  @@index([pinHash, aktif])
 }
 
 /// Catatan kehadiran: peserta yg sudah absen (via PIN) & generate dokumen.
@@ -83,6 +99,8 @@ model Kehadiran {
   checkedInAt DateTime @default(now())
 
   @@unique([sesiId, pesertaNip])
+  @@index([pesertaNip])
+  @@index([checkedInAt])
 }
 
 model SignBatch {
@@ -94,9 +112,17 @@ model SignBatch {
   errorCount     Int
   zipFileName    String?
   reportFileName String?
+  /// "processing" = masih jalan/terputus di tengah (folder batch & manifest resume masih ada di disk,
+  /// bisa dilanjutkan lewat mode=resume). "done" = selesai & sudah di-zip+upload (folder sudah dihapus).
+  /// Default "done" biar baris lama (sebelum kolom ini ada) tetap kebaca sebagai selesai.
+  status         String    @default("done")
   signedBy       String
   createdAt      DateTime  @default(now())
   logs           SignLog[]
+
+  @@index([signedBy, createdAt])
+  @@index([jenisSk, createdAt])
+  @@index([status, createdAt])
 }
 
 model SignLog {
@@ -111,6 +137,11 @@ model SignLog {
   errorMessage String?
   signedBy     String
   signedAt     DateTime  @default(now())
+
+  @@index([batchId, signedAt])
+  @@index([signedBy, signedAt])
+  @@index([status, signedAt])
+  @@index([nip])
 }
 
 model Document {
@@ -125,4 +156,124 @@ model Document {
   qrHeight     Float?
   documentDate DateTime?
   createdAt    DateTime  @default(now())
+}
+
+/// Mode maintenance portal peserta (baris tunggal, id="singleton"). Admin
+/// aktifkan lewat Settings > Maintenance, isi target waktu aktif kembali +
+/// pesan opsional. Middleware blokir seluruh /peserta selama active=true dan
+/// activeAgainAt belum lewat (lewat = otomatis dianggap nonaktif lagi).
+model MaintenanceMode {
+  id            String    @id @default("singleton")
+  active        Boolean   @default(false)
+  message       String?
+  activeAgainAt DateTime?
+  updatedBy     String?
+  updatedAt     DateTime  @updatedAt
+}
+
+/// Template Word BA Sumpah, dikelola lewat editor OnlyOffice di app (bukan
+/// upload file lagi). Satu baris per kombinasi agama+versi. versi="standar"
+/// = format default aktif sekarang; versi lain = format tahun/kondisi lama
+/// (dipilih peserta lewat kolom Excel "versi" saat generate, lihat lib/sumpah.ts).
+/// fileKey = path Minio (docx). documentKey berubah tiap kali disimpan dari
+/// OnlyOffice — dipakai buat cache-busting biar OnlyOffice/browser ga nyangkut
+/// versi lama pas dibuka lagi.
+model SumpahTemplate {
+  id          String   @id @default(cuid())
+  agama       String
+  versi       String   @default("standar")
+  fileKey     String
+  documentKey String
+  updatedBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([agama, versi])
+}
+
+/// Saluran IPTV publik (/tv/[slug]). Tiap saluran punya playlist video
+/// sendiri yang diputar berurutan dan berulang. aktif=false menyembunyikan
+/// saluran dari publik tanpa menghapus isinya.
+model TvChannel {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  nama      String
+  aktif     Boolean   @default(true)
+  createdBy String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  videos    TvVideo[]
+}
+
+/// Satu video di playlist saluran. File ada di disk server (TV_STORAGE_DIR, volume
+/// Docker signer-tv) dengan kunci objectKey = "<channelId>/<uuid>.<ext>", diputar
+/// publik lewat /api/tv/media/[id]. urutan = posisi di playlist (0 = awal).
+/// ukuran dalam byte (BigInt: batas upload 2048 MiB = 2^31 byte, melewati batas Int).
+model TvVideo {
+  id          String    @id @default(cuid())
+  channelId   String
+  channel     TvChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  judul       String
+  objectKey   String    @unique
+  contentType String
+  ukuran      BigInt
+  urutan      Int
+  aktif       Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+
+  @@index([channelId, urutan])
+}
+
+/// Pengaturan landing HUT KORPRI (baris tunggal, id="singleton"). slug = prefix
+/// URL publik (/<slug>) yang diatur admin; aktif=false membuat halaman 404.
+/// album* = tautan arsip lengkap (mis. Google Drive) per kabupaten, opsional.
+model KorpriSetting {
+  id              String   @id @default("singleton")
+  slug            String   @default("hutkorpri55")
+  aktif           Boolean  @default(true)
+  albumMadiun     String?
+  albumPacitan    String?
+  albumTrenggalek String?
+  updatedBy       String?
+  updatedAt       DateTime @updatedAt
+}
+
+/// Foto galeri HUT KORPRI. File asli (fileKey) dan thumbnail WebP (thumbKey)
+/// ada di disk server (KORPRI_STORAGE_DIR, volume signer-korpri). wilayah:
+/// madiun | pacitan | trenggalek. kegiatan: lihat lib/korpri.ts; kegiatan
+/// "denah" bukan foto galeri, melainkan gambar denah lokasi wilayah itu.
+model KorpriFoto {
+  id          String   @id @default(cuid())
+  wilayah     String
+  kegiatan    String
+  judul       String
+  fileKey     String   @unique
+  thumbKey    String   @unique
+  contentType String
+  ukuran      Int
+  lebar       Int
+  tinggi      Int
+  aktif       Boolean  @default(true)
+  /// PANITIA (unggahan admin) atau PUBLIK (kiriman peserta, tayang hanya setelah disetujui)
+  sumber      String   @default("PANITIA")
+  pengunggah  String?
+  /// true = kiriman publik yang belum diverifikasi panitia
+  menunggu    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([wilayah, kegiatan])
+  @@index([menunggu])
+}
+
+/// Pengaturan nota thermal (admin): identitas usaha di kop nota, footer, dan
+/// logo opsional. Satu baris saja (id "singleton"). logo = data URL PNG
+/// (maks 150.000 karakter, sudah di-dither di klien); null = tanpa logo.
+model NotaPengaturan {
+  id        String   @id @default("singleton")
+  namaUsaha String   @default("")
+  alamat    String   @default("")
+  footer    String   @default("Terima kasih")
+  logo      String?
+  updatedBy String?
+  updatedAt DateTime @updatedAt
 }

@@ -3,9 +3,11 @@ import { prisma } from "@/lib/prisma"
 import * as OTPAuth from "otpauth"
 import { encode } from "next-auth/jwt"
 import bcrypt from "bcryptjs"
+import { decryptTwoFactorSecret } from "@/lib/db-security"
+import { TWO_FACTOR_BAD_CODE } from "@/lib/two-factor-setup"
 
 export async function POST(req: Request) {
-  const { email, password, code } = await req.json()
+  const { email, password, code } = await req.json().catch(() => ({}))
   if (!email || !password || !code) {
     return NextResponse.json({ error: "Email, password, dan kode wajib diisi" }, { status: 400 })
   }
@@ -24,12 +26,12 @@ export async function POST(req: Request) {
     algorithm: "SHA1",
     digits: 6,
     period: 30,
-    secret: OTPAuth.Secret.fromBase32(user.twoFactorSecret),
+    secret: OTPAuth.Secret.fromBase32(decryptTwoFactorSecret(user.twoFactorSecret)),
   })
 
   const delta = totp.validate({ token: code, window: 1 })
   if (delta === null) {
-    return NextResponse.json({ error: "Kode tidak valid" }, { status: 400 })
+    return NextResponse.json({ error: TWO_FACTOR_BAD_CODE }, { status: 400 })
   }
 
   await prisma.user.update({
